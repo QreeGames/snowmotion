@@ -1,85 +1,103 @@
 # Contributing to SnowMotion
 
-Thank you for your interest in contributing to SnowMotion! As an open-source Web3 arcade game built on Stellar and Soroban, we welcome contributions of all kinds: bug fixes, gameplay enhancements, new character concepts, audio effects, and documentation improvements.
+Thank you for your interest in contributing to **SnowMotion**! As an open-source Web3 arcade game built on **Stellar** and **Soroban**, we welcome contributions across smart contracts, backend anti-cheat/relayer services, frontend gameplay, Web3 wallet UX, testing, and documentation.
 
 ---
 
 ## Code of Conduct
 
-We are committed to providing a welcoming, inclusive, and harassment-free environment for everyone. Please be respectful and constructive in discussions and pull requests.
+This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). By participating, you agree to uphold a welcoming, respectful, and constructive environment.
 
 ---
 
 ## Architecture Overview
 
-SnowMotion is organized as a monorepo:
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for sequence diagrams and storage schemas. SnowMotion is organized into three packages:
 
-- **`frontend/`**: React 19 + TypeScript + Vite + Tailwind CSS.
-  - State management powered by Zustand.
-  - Stellar wallet detection supporting Freighter, Albedo, xBull, and LOBSTR.
-  - Retro audio synthesis using the Web Audio API.
-- **`backend/`**: Node.js + Express + Prisma ORM + Turso (libSQL/SQLite).
-  - Anti-cheat pacing verification, session hashing, replay protection, and Soroban transaction relayer.
-- **`contracts/`**: Soroban smart contracts written in Rust (`contracts/snowmotion_leaderboard`).
-  - On-chain high scores, leaderboard sorting, replay guards, and verified relayer authorization.
+- **`contracts/`** — Rust / Soroban smart contract (`contracts/snowmotion_leaderboard`) targeting `wasm32v1-none`.
+- **`backend/`** — Modular Node.js + Express API with Prisma (local SQLite by default, Turso libSQL in production) and `@stellar/stellar-sdk` Soroban RPC relayer.
+- **`frontend/`** — React 19 + TypeScript + Vite + Tailwind CSS + Zustand + Vitest.
 
 ---
 
-## Getting Started Locally
+## Local Setup (Zero External Credentials Required)
 
 ### Prerequisites
-- Node.js 20+ and `npm`
-- Rust 1.84+ with target `wasm32v1-none`
-- Stellar CLI (optional, for direct contract deployment and invocation)
+- **Node.js** v22+ and `npm`
+- **Rust** stable toolchain with `rustfmt`, `clippy`, and target `wasm32v1-none`:
+  ```bash
+  rustup component add rustfmt clippy
+  rustup target add wasm32v1-none
+  ```
 
-### 1. Clone the Repository
+### 1. Fork & Clone
 ```bash
 git clone https://github.com/QreeGames/snowmotion.git
 cd snowmotion
+git checkout dev
 ```
 
-### 2. Frontend Development
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### 3. Backend Development
+### 2. Backend Setup (Local SQLite)
 ```bash
 cd backend
 npm install
 cp .env.example .env
-# Edit .env with your Turso credentials and Stellar testnet relayer key
+npm run db:setup
+npm test
+npm run dev
+```
+> Leaving `STELLAR_SECRET_KEY` empty runs the backend cleanly in local DB verification mode — no Testnet secret key or Turso account is needed to develop or run tests.
+
+### 3. Frontend Setup
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm test
 npm run dev
 ```
 
-### 4. Smart Contract Testing
+### 4. Smart Contract Checks
 ```bash
+cargo fmt --manifest-path contracts/Cargo.toml -- --check
+cargo clippy --manifest-path contracts/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path contracts/Cargo.toml
-cargo check --target wasm32v1-none --release --manifest-path contracts/contracts/snowmotion_leaderboard/Cargo.toml
+cargo build --target wasm32v1-none --release --manifest-path contracts/contracts/snowmotion_leaderboard/Cargo.toml
 ```
 
 ---
 
-## Submitting Pull Requests
+## Branching & Pull Request Workflow
 
-1. **Fork the repository** on GitHub and clone your fork.
-2. **Create a topic branch**: `git checkout -b feature/my-new-feature` or `git checkout -b fix/issue-description`.
-3. **Commit your changes**: Follow conventional commits (e.g. `feat: ...`, `fix: ...`, `chore: ...`).
-4. **Verify all checks pass**:
+1. **Always branch off `dev`**:
    ```bash
-   npm --prefix frontend run lint
-   npm --prefix frontend run build
-   npm --prefix backend test
-   cargo test --manifest-path contracts/Cargo.toml
+   git checkout dev
+   git pull origin dev
+   git checkout -b feat/short-description
    ```
-5. **Push and open a Pull Request** against the `master` branch.
+2. Keep pull requests focused on **one issue** and respect the issue's **Out of Scope** boundaries.
+3. Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat(contracts): ...`, `fix(frontend): ...`, `test(backend): ...`, `docs: ...`).
+4. Run all verification suites before opening your PR:
+   ```bash
+   # Contracts
+   cargo fmt --manifest-path contracts/Cargo.toml -- --check
+   cargo clippy --manifest-path contracts/Cargo.toml --all-targets -- -D warnings
+   cargo test --manifest-path contracts/Cargo.toml
 
-All pull requests trigger our GitHub Actions CI matrix (`frontend-check`, `backend-check`, `contract-check`).
+   # Backend
+   npm --prefix backend test
+
+   # Frontend
+   npm --prefix frontend run lint
+   npm --prefix frontend test
+   npm --prefix frontend run build
+   ```
+5. Open a Pull Request targeting **`dev`** (not `master`) and link the issue (`Closes #<number>`).
+
+All PRs targeting `dev` or `master` run our automated GitHub Actions matrix (`frontend-check`, `backend-check`, `contract-check`).
 
 ---
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the project's [MIT License](LICENSE).
+By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE).
