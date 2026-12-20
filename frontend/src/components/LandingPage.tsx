@@ -565,7 +565,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 										🔗 Verified Stellar Smart Contract
 									</div>
 									<div className="text-[11px] font-bold text-gray-700 mt-0.5 font-mono break-all">
-										Contract ID: CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7
+										Contract ID: CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW
 									</div>
 								</div>
 							</div>
@@ -616,7 +616,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 
 					<div className="flex flex-wrap items-center justify-center gap-4 text-xs font-black uppercase">
 						<a
-							href="https://stellar.expert/explorer/testnet/contract/CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7"
+							href="https://stellar.expert/explorer/testnet/contract/CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW"
 							target="_blank"
 							rel="noopener noreferrer"
 							className="underline hover:text-[#FF007A]"

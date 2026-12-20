@@ -8,8 +8,8 @@ Rust / Soroban smart contracts powering SnowMotion's tamper-proof on-chain leade
 
 ## Deployed Testnet Instance
 
-- **Contract ID:** `CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7`
-- **Explorer:** [View on Stellar Expert (Testnet)](https://stellar.expert/explorer/testnet/contract/CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7)
+- **Contract ID:** `CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW`
+- **Explorer:** [View on Stellar Expert (Testnet)](https://stellar.expert/explorer/testnet/contract/CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW)
 
 ## Contract Interface (ABI)
 

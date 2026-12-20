@@ -13,7 +13,7 @@
 | Resource | Link |
 | --- | --- |
 | Live App (Testnet) | [https://snowmotion.vercel.app](https://snowmotion.vercel.app) |
-| Soroban Contract | [`CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7`](https://stellar.expert/explorer/testnet/contract/CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7) |
+| Soroban Contract | [`CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW`](https://stellar.expert/explorer/testnet/contract/CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW) |
 | Architecture Guide | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Smart Contract Docs | [contracts/README.md](contracts/README.md) |
 | Open Issues / Sprint Backlog | [GitHub Issues](https://github.com/QreeGames/snowmotion/issues) |
