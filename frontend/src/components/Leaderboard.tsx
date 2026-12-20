@@ -3,6 +3,7 @@ import { gameApi, type PlayerStatsResponse } from "../services/gameApi";
 import { useGameStore } from "../store/gameStore";
 import type { DifficultyLevel } from "../types/difficulty";
 import PlayerBadges from "./PlayerBadges";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 interface LeaderboardEntry {
 	address: string;
@@ -93,6 +94,8 @@ const Leaderboard: React.FC<LeaderboardProps> = ({ isOpen, onClose }) => {
 		}
 	}, [entries, selectedDifficulty]);
 
+	useEscapeKey(isOpen, onClose);
+
 	if (!isOpen) return null;
 
 	const formatAddress = (address: string) => {
@@ -101,12 +104,17 @@ const Leaderboard: React.FC<LeaderboardProps> = ({ isOpen, onClose }) => {
 
 	return (
 		<div className="fixed inset-0 flex items-center justify-center bg-black/75 backdrop-blur-xs z-50 p-4 sm:p-6 overflow-y-auto">
-			<div className="bg-[#FFFDF0] border-4 border-black p-6 sm:p-8 w-full max-w-2xl max-h-[90vh] flex flex-col shadow-[8px_8px_0px_#000] relative">
+			<div
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="leaderboard-modal-title"
+				className="bg-[#FFFDF0] border-4 border-black p-6 sm:p-8 w-full max-w-2xl max-h-[90vh] flex flex-col shadow-[8px_8px_0px_#000] relative"
+			>
 				{/* Header */}
 				<div className="flex items-start justify-between pb-4 border-b-3 border-black mb-5">
 					<div>
 						<div className="inline-block bg-[#FFE600] border-3 border-black px-4 py-1.5 shadow-[3px_3px_0px_#000] mb-2">
-							<h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-black">
+							<h2 id="leaderboard-modal-title" className="text-xl sm:text-2xl font-black uppercase tracking-tight text-black">
 								STELLAR LEADERBOARD
 							</h2>
 						</div>
@@ -120,6 +128,7 @@ const Leaderboard: React.FC<LeaderboardProps> = ({ isOpen, onClose }) => {
 							onClick={loadLeaderboard}
 							disabled={isLoading}
 							title="Refresh leaderboard"
+							aria-label="Refresh leaderboard"
 							className="bg-white hover:bg-gray-100 disabled:opacity-50 text-black border-2 border-black px-3 h-9 font-black text-xs uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000] active:translate-x-0.5 active:translate-y-0.5"
 						>
 							<span className={isLoading ? "inline-block animate-spin" : ""}>↻</span>
@@ -128,6 +137,7 @@ const Leaderboard: React.FC<LeaderboardProps> = ({ isOpen, onClose }) => {
 						<button
 							type="button"
 							onClick={onClose}
+							aria-label="Close leaderboard"
 							className="bg-black text-white hover:bg-red-600 border-2 border-black w-9 h-9 font-black text-lg flex items-center justify-center cursor-pointer shadow-[2px_2px_0px_#000] active:translate-x-0.5 active:translate-y-0.5"
 						>
 							✕

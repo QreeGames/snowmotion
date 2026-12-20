@@ -293,14 +293,14 @@ const Game: React.FC<GameProps> = ({ onExitToHome }) => {
 
 			{/* Error Banner */}
 			{errorMessage && (
-				<div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-50 bg-[#FF007A] border-3 border-black text-white px-5 py-2.5 shadow-[4px_4px_0px_#000] font-black text-xs sm:text-sm uppercase tracking-wider">
+				<div role="alert" className="absolute top-4 left-1/2 transform -translate-x-1/2 z-50 bg-[#FF007A] border-3 border-black text-white px-5 py-2.5 shadow-[4px_4px_0px_#000] font-black text-xs sm:text-sm uppercase tracking-wider">
 					{errorMessage}
 				</div>
 			)}
 
 			{/* Power-up Floating Toast Message */}
 			{powerupMessage && (
-				<div className="absolute top-24 left-1/2 transform -translate-x-1/2 z-40 bg-[#FFE600] border-4 border-black text-black px-6 py-3 shadow-[6px_6px_0px_#000] font-black text-sm sm:text-base uppercase tracking-wider animate-bounce">
+				<div role="status" aria-live="polite" className="absolute top-24 left-1/2 transform -translate-x-1/2 z-40 bg-[#FFE600] border-4 border-black text-black px-6 py-3 shadow-[6px_6px_0px_#000] font-black text-sm sm:text-base uppercase tracking-wider animate-bounce">
 					{powerupMessage}
 				</div>
 			)}
