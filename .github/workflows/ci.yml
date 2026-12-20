@@ -2,9 +2,9 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [ master, main, dev ]
   pull_request:
-    branches: [ master, main ]
+    branches: [ master, main, dev ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   frontend-check:
-    name: Frontend Lint & Build
+    name: Frontend Lint, Test & Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -24,21 +24,24 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install Dependencies
         run: npm ci
 
-      - name: Type Check & Build
-        run: npm run build
-
       - name: Lint
         run: npm run lint
 
+      - name: Unit Tests
+        run: npm test
+
+      - name: Type Check & Production Build
+        run: npm run build
+
   backend-check:
-    name: Backend Syntax & Check
+    name: Backend Prisma & API Tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -50,7 +53,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
 
@@ -60,11 +63,13 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
-      - name: Syntax Check
-        run: node --check server.js
+      - name: Run Unit & Integration Tests
+        env:
+          DATABASE_URL: file:./ci-test.db
+        run: npm test
 
   contract-check:
-    name: Stellar Smart Contract Test & Build
+    name: Stellar Soroban Contract Lint, Test & WASM Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -73,6 +78,7 @@ jobs:
       - name: Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
+          components: rustfmt, clippy
           targets: wasm32v1-none
 
       - name: Rust Cache
@@ -80,8 +86,14 @@ jobs:
         with:
           workspaces: contracts -> contracts/target
 
+      - name: Check Formatting
+        run: cargo fmt --manifest-path contracts/Cargo.toml -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path contracts/Cargo.toml --all-targets -- -D warnings
+
       - name: Run Contract Unit Tests
         run: cargo test --manifest-path contracts/Cargo.toml
 
-      - name: Check Contract WASM Compilation
-        run: cargo check --target wasm32v1-none --release --manifest-path contracts/contracts/snowmotion_leaderboard/Cargo.toml
+      - name: Build Optimized WASM Binary
+        run: cargo build --target wasm32v1-none --release --manifest-path contracts/contracts/snowmotion_leaderboard/Cargo.toml
