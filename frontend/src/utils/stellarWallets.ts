@@ -1,5 +1,4 @@
 // Stellar Wallets Detection, Validation & Connection Engine
-import albedo from "@albedo-link/intent";
 import {
 	isConnected as isFreighterAvailable,
 	requestAccess as requestFreighterAccess,
@@ -220,13 +219,14 @@ export async function connectXBull(): Promise<string> {
 }
 
 /**
- * Connect to Albedo Web Signer using official @albedo-link/intent SDK
+ * Connect to Albedo Web Signer using official @albedo-link/intent SDK (lazy-loaded)
  */
 export async function connectAlbedo(): Promise<string> {
 	if (typeof window === "undefined") {
 		throw new Error("Window not available");
 	}
 
+	const { default: albedo } = await import("@albedo-link/intent");
 	const token = albedo.generateRandomToken();
 	const result = await albedo.publicKey({ token });
 
