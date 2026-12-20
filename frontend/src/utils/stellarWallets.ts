@@ -1,5 +1,10 @@
-// Stellar Wallets Detection & Connection Engine
-import { isConnected as isFreighterAvailable, requestAccess as requestFreighterAccess, getAddress as getFreighterAddress } from "@stellar/freighter-api";
+// Stellar Wallets Detection, Validation & Connection Engine
+import albedo from "@albedo-link/intent";
+import {
+	isConnected as isFreighterAvailable,
+	requestAccess as requestFreighterAccess,
+	getAddress as getFreighterAddress,
+} from "@stellar/freighter-api";
 
 export interface StellarWalletOption {
 	id: string;
@@ -20,6 +25,78 @@ export interface MobileStellarWallet {
 	url: string;
 	iosUrl?: string;
 	androidUrl?: string;
+}
+
+interface XBullWindow {
+	xBullSDK?: {
+		connect: (permissions: {
+			canRequestPublicKey?: boolean;
+			canRequestSign?: boolean;
+		}) => Promise<void>;
+		getPublicKey: () => Promise<string>;
+	};
+	xbull?: {
+		getPublicKey?: () => Promise<string>;
+	};
+	freighter?: unknown;
+	rabet?: unknown;
+}
+
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const ED25519_PUBLIC_KEY_VERSION = 6 << 3; // 48 (0x30) -> 'G'
+
+function crc16XModem(bytes: Uint8Array): number {
+	let crc = 0x0000;
+	for (let i = 0; i < bytes.length; i++) {
+		let code = (crc >>> 8) & 0xff;
+		code ^= bytes[i] & 0xff;
+		code ^= code >>> 4;
+		crc = (crc << 8) & 0xffff;
+		crc ^= code;
+		code = (code << 5) & 0xffff;
+		crc ^= code;
+		code = (code << 7) & 0xffff;
+		crc ^= code;
+	}
+	return crc & 0xffff;
+}
+
+function decodeBase32(input: string): Uint8Array | null {
+	if (input.length !== 56) return null;
+	const output = new Uint8Array(35);
+	let buffer = 0;
+	let bitsLeft = 0;
+	let outIdx = 0;
+
+	for (let i = 0; i < input.length; i++) {
+		const val = BASE32_ALPHABET.indexOf(input[i]);
+		if (val === -1) return null;
+		buffer = (buffer << 5) | val;
+		bitsLeft += 5;
+		if (bitsLeft >= 8) {
+			bitsLeft -= 8;
+			output[outIdx++] = (buffer >>> bitsLeft) & 0xff;
+		}
+	}
+
+	return outIdx === 35 ? output : null;
+}
+
+/**
+ * Validates a Stellar Ed25519 public key (G...) including version byte and CRC16-XModem checksum.
+ */
+export function isValidStellarPublicKey(address: string): boolean {
+	if (typeof address !== "string" || !/^G[A-Z2-7]{55}$/.test(address)) {
+		return false;
+	}
+	const decoded = decodeBase32(address);
+	if (!decoded || decoded[0] !== ED25519_PUBLIC_KEY_VERSION) {
+		return false;
+	}
+	const payload = decoded.subarray(0, 33);
+	const expectedChecksum = crc16XModem(payload);
+	const actualChecksum = decoded[33] | (decoded[34] << 8);
+	return expectedChecksum === actualChecksum;
 }
 
 export const MOBILE_STELLAR_WALLETS: MobileStellarWallet[] = [
@@ -64,7 +141,7 @@ export const MOBILE_STELLAR_WALLETS: MobileStellarWallet[] = [
 ];
 
 /**
- * Check browser extensions
+ * Detect installed Stellar browser extensions
  */
 export async function detectExtensions(): Promise<{
 	freighter: boolean;
@@ -76,19 +153,14 @@ export async function detectExtensions(): Promise<{
 		const res = await isFreighterAvailable();
 		freighter = Boolean(typeof res === "boolean" ? res : res?.isConnected);
 	} catch {
-		freighter = typeof window !== "undefined" && Boolean((window as unknown as { freighter?: unknown }).freighter);
+		freighter =
+			typeof window !== "undefined" &&
+			Boolean((window as unknown as XBullWindow).freighter);
 	}
 
-	const xbull =
-		typeof window !== "undefined" &&
-		Boolean(
-			(window as unknown as { xBullSDK?: unknown; xbull?: unknown }).xBullSDK ||
-			(window as unknown as { xBullSDK?: unknown; xbull?: unknown }).xbull
-		);
-
-	const rabet =
-		typeof window !== "undefined" &&
-		Boolean((window as unknown as { rabet?: unknown }).rabet);
+	const win = typeof window !== "undefined" ? (window as unknown as XBullWindow) : null;
+	const xbull = Boolean(win?.xBullSDK || win?.xbull);
+	const rabet = Boolean(win?.rabet);
 
 	return { freighter, xbull, rabet };
 }
@@ -119,56 +191,48 @@ export async function connectFreighter(): Promise<string> {
 }
 
 /**
- * Connect to Albedo Web Wallet (works on desktop & mobile without any extension!)
+ * Connect to xBull Browser Extension
  */
-export function connectAlbedo(): Promise<string> {
-	return new Promise((resolve, reject) => {
-		if (typeof window === "undefined") {
-			return reject(new Error("Window not available"));
-		}
+export async function connectXBull(): Promise<string> {
+	if (typeof window === "undefined") {
+		throw new Error("Window not available");
+	}
+	const win = window as unknown as XBullWindow;
 
-		const width = 450;
-		const height = 650;
-		const left = (window.innerWidth - width) / 2 + (window.screenLeft || 0);
-		const top = (window.innerHeight - height) / 2 + (window.screenTop || 0);
-
-		const token = Math.random().toString(36).substring(2, 15);
-		const albedoUrl = `https://albedo.link/confirm?intent=public_key&token=${token}`;
-
-		const popup = window.open(
-			albedoUrl,
-			"albedo_auth",
-			`width=${width},height=${height},top=${top},left=${left},status=0,menubar=0,toolbar=0,personalbar=0`
-		);
-
-		if (!popup) {
-			return reject(new Error("Popup blocked! Please allow popups to connect with Albedo."));
-		}
-
-		const messageHandler = (event: MessageEvent) => {
-			if (event.origin !== "https://albedo.link") return;
-			try {
-				const data = event.data;
-				if (data && data.intent === "public_key" && data.pubkey) {
-					window.removeEventListener("message", messageHandler);
-					resolve(data.pubkey);
-				} else if (data && data.error) {
-					window.removeEventListener("message", messageHandler);
-					reject(new Error(data.message || data.error));
-				}
-			} catch {
-				// ignore parse errors
+	try {
+		if (win.xBullSDK) {
+			await win.xBullSDK.connect({ canRequestPublicKey: true });
+			const pubkey = await win.xBullSDK.getPublicKey();
+			if (pubkey && isValidStellarPublicKey(pubkey)) {
+				return pubkey;
 			}
-		};
-
-		window.addEventListener("message", messageHandler);
-
-		// Timeout check if popup was closed
-		const checkClosed = setInterval(() => {
-			if (popup.closed) {
-				clearInterval(checkClosed);
-				window.removeEventListener("message", messageHandler);
+		} else if (win.xbull?.getPublicKey) {
+			const pubkey = await win.xbull.getPublicKey();
+			if (pubkey && isValidStellarPublicKey(pubkey)) {
+				return pubkey;
 			}
-		}, 1000);
-	});
+		}
+		throw new Error("xBull wallet extension not detected or returned an invalid key");
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : String(err);
+		throw new Error(`xBull error: ${msg}`);
+	}
+}
+
+/**
+ * Connect to Albedo Web Signer using official @albedo-link/intent SDK
+ */
+export async function connectAlbedo(): Promise<string> {
+	if (typeof window === "undefined") {
+		throw new Error("Window not available");
+	}
+
+	const token = albedo.generateRandomToken();
+	const result = await albedo.publicKey({ token });
+
+	if (!result?.pubkey || !isValidStellarPublicKey(result.pubkey)) {
+		throw new Error("Albedo did not return a valid Stellar public key");
+	}
+
+	return result.pubkey;
 }

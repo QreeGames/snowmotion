@@ -2,7 +2,9 @@ import React, { useState, useEffect } from "react";
 import {
 	detectExtensions,
 	connectFreighter,
+	connectXBull,
 	connectAlbedo,
+	isValidStellarPublicKey,
 	MOBILE_STELLAR_WALLETS,
 } from "../utils/stellarWallets";
 
@@ -54,6 +56,24 @@ export const StellarWalletModal: React.FC<StellarWalletModalProps> = ({
 		}
 	};
 
+	const handleXBull = async () => {
+		if (!extensions.xbull) {
+			window.open("https://xbull.app", "_blank", "noopener,noreferrer");
+			return;
+		}
+		setIsConnecting(true);
+		setError(null);
+		try {
+			const address = await connectXBull();
+			onConnected(address, "xBull");
+			onClose();
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Failed to connect to xBull");
+		} finally {
+			setIsConnecting(false);
+		}
+	};
+
 	const handleAlbedo = async () => {
 		setIsConnecting(true);
 		setError(null);
@@ -73,8 +93,8 @@ export const StellarWalletModal: React.FC<StellarWalletModalProps> = ({
 		const clean = manualAddress.trim();
 		if (!clean) return;
 
-		if (!/^G[A-Z2-7]{55}$/.test(clean)) {
-			setError("Please enter a valid Stellar Public Key (starts with G, 56 characters)");
+		if (!isValidStellarPublicKey(clean)) {
+			setError("Please enter a valid Stellar Public Key (starts with G, 56 characters, valid checksum)");
 			return;
 		}
 
@@ -219,14 +239,22 @@ export const StellarWalletModal: React.FC<StellarWalletModalProps> = ({
 								</div>
 							</div>
 
-							<a
-								href="https://xbull.app"
-								target="_blank"
-								rel="noopener noreferrer"
-								className="px-4 py-2 font-black text-xs uppercase border-2 border-black bg-white hover:bg-gray-100 text-black shadow-[2px_2px_0px_#000]"
+							<button
+								type="button"
+								onClick={handleXBull}
+								disabled={isConnecting}
+								className={`px-4 py-2 font-black text-xs uppercase border-2 border-black cursor-pointer shadow-[2px_2px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all ${
+									extensions.xbull
+										? "bg-[#00FF66] hover:bg-[#46ff92] text-black"
+										: "bg-white hover:bg-gray-100 text-black"
+								}`}
 							>
-								GET XBULL ↗
-							</a>
+								{isConnecting
+									? "CONNECTING..."
+									: extensions.xbull
+									? "CONNECT"
+									: "GET XBULL ↗"}
+							</button>
 						</div>
 					</div>
 				)}
