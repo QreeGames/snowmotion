@@ -5,25 +5,38 @@ require("dotenv").config({ path: path.join(__dirname, "../.env") });
 
 let prisma;
 
+function resolveDatabaseUrl(rawUrl) {
+	if (!rawUrl) {
+		const defaultPath = path.join(__dirname, "../prisma/dev.db");
+		return `file:${defaultPath}`;
+	}
+	if (rawUrl.startsWith("file:./") || rawUrl.startsWith("file:../")) {
+		const relPath = rawUrl.slice("file:".length);
+		const absPath = path.resolve(path.join(__dirname, "../prisma"), relPath);
+		return `file:${absPath}`;
+	}
+	return rawUrl;
+}
+
 function getPrismaClient() {
 	const rawUrl = process.env.DATABASE_URL || "file:./dev.db";
 	const rawToken = process.env.TURSO_AUTH_TOKEN;
 
-	let url = rawUrl;
+	const url = resolveDatabaseUrl(rawUrl);
 	let authToken = rawToken;
 
 	// Extract authToken from URL query parameter if present
-	if (rawUrl.includes("authToken=")) {
+	if (url.includes("authToken=")) {
 		try {
-			const parsed = new URL(rawUrl);
+			const parsed = new URL(url);
 			authToken = parsed.searchParams.get("authToken") || rawToken;
 		} catch {
-			// keep as is
+			// keep existing token
 		}
 	}
 
 	const config = { url };
-	if (authToken) {
+	if (authToken && !url.startsWith("file:")) {
 		config.authToken = authToken;
 	}
 

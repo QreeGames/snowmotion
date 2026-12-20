@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "db:push": "prisma db push",
+    "db:setup": "prisma generate && prisma db push",
     "test": "node --check server.js",
     "postinstall": "prisma generate"
   },
