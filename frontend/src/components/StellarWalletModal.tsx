@@ -1,3 +1,4 @@
+import { useEscapeKey } from "../hooks/useEscapeKey";
 import React, { useState, useEffect } from "react";
 import {
 	detectExtensions,
@@ -35,6 +36,8 @@ export const StellarWalletModal: React.FC<StellarWalletModalProps> = ({
 			detectExtensions().then(setExtensions);
 		}
 	}, [isOpen]);
+
+	useEscapeKey(isOpen, onClose);
 
 	if (!isOpen) return null;
 
@@ -104,11 +107,16 @@ export const StellarWalletModal: React.FC<StellarWalletModalProps> = ({
 
 	return (
 		<div className="fixed inset-0 flex items-center justify-center bg-black/75 backdrop-blur-xs z-60 p-4 sm:p-6 overflow-y-auto">
-			<div className="bg-[#FFFDF0] border-4 border-black p-6 sm:p-8 w-full max-w-lg shadow-[8px_8px_0px_#000] relative max-h-[92vh] overflow-y-auto">
+			<div
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="stellar-wallet-modal-title"
+				className="bg-[#FFFDF0] border-4 border-black p-6 sm:p-8 w-full max-w-lg shadow-[8px_8px_0px_#000] relative max-h-[92vh] overflow-y-auto"
+			>
 				{/* Header */}
 				<div className="flex items-center justify-between pb-4 border-b-3 border-black mb-5">
 					<div>
-						<h2 className="text-xl sm:text-2xl font-black uppercase text-black">
+						<h2 id="stellar-wallet-modal-title" className="text-xl sm:text-2xl font-black uppercase text-black">
 							STELLAR WALLETS
 						</h2>
 						<p className="text-xs font-bold text-gray-700 mt-0.5">
@@ -118,6 +126,7 @@ export const StellarWalletModal: React.FC<StellarWalletModalProps> = ({
 					<button
 						type="button"
 						onClick={onClose}
+						aria-label="Close wallet modal"
 						className="bg-black text-white hover:bg-red-600 border-2 border-black w-9 h-9 font-black text-lg flex items-center justify-center cursor-pointer shadow-[2px_2px_0px_#000] active:translate-x-0.5 active:translate-y-0.5"
 					>
 						✕
@@ -126,15 +135,17 @@ export const StellarWalletModal: React.FC<StellarWalletModalProps> = ({
 
 				{/* Error display */}
 				{error && (
-					<div className="mb-5 p-3 bg-red-100 border-2 border-black text-red-800 text-xs font-black uppercase">
+					<div role="alert" className="mb-5 p-3 bg-red-100 border-2 border-black text-red-800 text-xs font-black uppercase">
 						{error}
 					</div>
 				)}
 
 				{/* Tab selector */}
-				<div className="flex gap-2 mb-5 p-1 bg-white border-2 border-black shadow-[2px_2px_0px_#000]">
+				<div role="tablist" aria-label="Wallet connection methods" className="flex gap-2 mb-5 p-1 bg-white border-2 border-black shadow-[2px_2px_0px_#000]">
 					<button
 						type="button"
+						role="tab"
+						aria-selected={activeTab === "extension"}
 						onClick={() => setActiveTab("extension")}
 						className={`flex-1 py-2 px-3 font-black text-xs uppercase cursor-pointer transition-all ${
 							activeTab === "extension"
@@ -146,6 +157,8 @@ export const StellarWalletModal: React.FC<StellarWalletModalProps> = ({
 					</button>
 					<button
 						type="button"
+						role="tab"
+						aria-selected={activeTab === "albedo"}
 						onClick={() => setActiveTab("albedo")}
 						className={`flex-1 py-2 px-3 font-black text-xs uppercase cursor-pointer transition-all ${
 							activeTab === "albedo"
@@ -157,6 +170,8 @@ export const StellarWalletModal: React.FC<StellarWalletModalProps> = ({
 					</button>
 					<button
 						type="button"
+						role="tab"
+						aria-selected={activeTab === "mobile"}
 						onClick={() => setActiveTab("mobile")}
 						className={`flex-1 py-2 px-3 font-black text-xs uppercase cursor-pointer transition-all ${
 							activeTab === "mobile"

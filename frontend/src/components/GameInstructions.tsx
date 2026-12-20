@@ -2,6 +2,7 @@ import React from "react";
 import { CHARACTERS } from "../types/character";
 import Item3D from "./Item3D";
 import type { ItemType } from "../types/game";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 interface GameInstructionsProps {
 	onStart?: () => void;
@@ -14,15 +15,21 @@ export const GameInstructions: React.FC<GameInstructionsProps> = ({
 	onClose,
 	showStartButton = true,
 }) => {
+	useEscapeKey(true, onClose);
 	const charList = Object.values(CHARACTERS);
 
 	return (
 		<div className="fixed inset-0 flex items-center justify-center bg-black/75 backdrop-blur-xs z-50 p-4 sm:p-6 overflow-y-auto">
-			<div className="bg-[#FFFDF0] border-4 border-black p-6 sm:p-8 w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-[8px_8px_0px_#000] relative">
+			<div
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="game-instructions-modal-title"
+				className="bg-[#FFFDF0] border-4 border-black p-6 sm:p-8 w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-[8px_8px_0px_#000] relative"
+			>
 				{/* Header */}
 				<div className="flex items-center justify-between pb-4 border-b-3 border-black mb-6">
 					<div className="inline-block bg-[#00F0FF] border-3 border-black px-4 py-1.5 shadow-[3px_3px_0px_#000]">
-						<h1 className="text-xl sm:text-2xl font-black uppercase text-black">
+						<h1 id="game-instructions-modal-title" className="text-xl sm:text-2xl font-black uppercase text-black">
 							HOW TO PLAY SNOWMOTION
 						</h1>
 					</div>
@@ -30,6 +37,7 @@ export const GameInstructions: React.FC<GameInstructionsProps> = ({
 						<button
 							type="button"
 							onClick={onClose}
+							aria-label="Close instructions"
 							className="bg-black text-white hover:bg-red-600 border-2 border-black w-9 h-9 font-black text-lg flex items-center justify-center cursor-pointer shadow-[2px_2px_0px_#000] active:translate-x-0.5 active:translate-y-0.5"
 						>
 							✕
