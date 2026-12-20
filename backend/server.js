@@ -7,6 +7,7 @@ const {
 	getOnChainLeaderboard,
 	getRelayerAddress,
 	generateGuestAddress,
+	isValidStellarAddress,
 } = require("./services/stellar");
 require("dotenv").config();
 
@@ -56,40 +57,30 @@ const rateLimitMiddleware = (limit = 10, windowMs = 60000) => (req, res, next) =
 	next();
 };
 
-// Validate Stellar (G...) or legacy EVM (0x...) addresses
-const isValidPlayerAddress = (addr) => {
-	if (!addr || typeof addr !== "string") return false;
-	const isStellar = /^G[A-Z2-7]{55}$/.test(addr);
-	const isLegacyHex = /^0x[a-fA-F0-9]{40}$/.test(addr);
-	return isStellar || isLegacyHex;
-};
-
 // Start game session (supports both connected Stellar wallets and instant guest play)
 app.post("/api/start-game", rateLimitMiddleware(20, 60000), async (req, res) => {
 	try {
 		let { player } = req.body;
 		let isGuest = false;
 
-		// Support guest play without requiring wallet: generate or reuse valid guest Stellar address
-		if (!player || player === "guest" || !isValidPlayerAddress(player)) {
+		// Support guest play without requiring wallet: generate a valid Stellar Ed25519 keypair address
+		if (!player || player === "guest" || !isValidStellarAddress(player)) {
 			player = generateGuestAddress();
 			isGuest = true;
 		}
 
-		// Generate cryptographically secure game hash
+		// Generate cryptographically secure 32-byte SHA-256 hex digest (Soroban BytesN<32>)
 		const salt = crypto.randomBytes(32).toString("hex");
-		const gameHash =
-			"0x" +
-			crypto
-				.createHash("sha256")
-				.update(`${player.toLowerCase()}-${Date.now()}-${salt}`)
-				.digest("hex");
+		const gameHash = crypto
+			.createHash("sha256")
+			.update(`${player}:${Date.now()}:${salt}`)
+			.digest("hex");
 
-		// Store in database using Prisma (Turso SQLite)
+		// Store in database using Prisma (SQLite / Turso)
 		await prisma.gameSession.create({
 			data: {
 				gameHash,
-				playerAddress: player.toLowerCase(),
+				playerAddress: player.toUpperCase(),
 			},
 		});
 
@@ -105,10 +96,10 @@ app.post("/api/submit-score", rateLimitMiddleware(10, 60000), async (req, res) =
 	try {
 		const { player, score, difficulty, gameHash } = req.body;
 
-		// 1. Strict input validation
+		// 1. Strict input validation (Stellar G... Ed25519 public key)
 		if (
 			!player ||
-			!isValidPlayerAddress(player) ||
+			!isValidStellarAddress(player) ||
 			score === undefined ||
 			difficulty === undefined ||
 			!gameHash
@@ -169,20 +160,8 @@ app.post("/api/submit-score", rateLimitMiddleware(10, 60000), async (req, res) =
 			return res.status(400).json({ error: "Score exceeds maximum allowed threshold" });
 		}
 
-		// 4. Generate timestamp and nonce for replay protection
+		// 4. Submit attested score to Soroban smart contract via relayer
 		const timestamp = Math.floor(Date.now() / 1000);
-		const nonce = crypto.randomInt(0, 2 ** 32);
-
-		// Create message hash for signing (supports Stellar StrKey and EVM addresses)
-		const messageHash =
-			"0x" +
-			crypto
-				.createHash("sha256")
-				.update(
-					`${player}-${parsedScore}-${parsedDifficulty}-${timestamp}-${nonce}-${gameHash}`
-				)
-				.digest("hex");
-
 		let txHash = null;
 		try {
 			const onChainResult = await submitScoreOnChain({
@@ -196,7 +175,7 @@ app.post("/api/submit-score", rateLimitMiddleware(10, 60000), async (req, res) =
 			console.warn("Soroban on-chain score submission notice:", chainErr.message);
 		}
 
-		// Mark session as used in database using Prisma (Turso SQLite)
+		// Mark session as used in database using Prisma (SQLite / Turso)
 		await prisma.gameSession.update({
 			where: { id: session.id },
 			data: {
@@ -210,9 +189,7 @@ app.post("/api/submit-score", rateLimitMiddleware(10, 60000), async (req, res) =
 		res.json({
 			success: true,
 			txHash: txHash || null,
-			signature: "verified",
 			timestamp,
-			nonce,
 			message: txHash
 				? "Score verified and submitted to Stellar blockchain"
 				: "Score verified and recorded",

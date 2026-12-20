@@ -73,7 +73,7 @@ export const StellarWalletModal: React.FC<StellarWalletModalProps> = ({
 		const clean = manualAddress.trim();
 		if (!clean) return;
 
-		if (!/^G[A-Z2-7]{55}$/.test(clean) && !/^0x[a-fA-F0-9]{40}$/.test(clean)) {
+		if (!/^G[A-Z2-7]{55}$/.test(clean)) {
 			setError("Please enter a valid Stellar Public Key (starts with G, 56 characters)");
 			return;
 		}
