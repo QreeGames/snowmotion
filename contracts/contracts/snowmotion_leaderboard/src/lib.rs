@@ -1,6 +1,6 @@
 #![no_std]
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, Address, BytesN, Env, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env, Vec,
 };
 
 const DAY_IN_LEDGERS: u32 = 17_280;
@@ -41,6 +41,32 @@ pub struct ScoreEntry {
     pub difficulty: u32, // 0 = Easy, 1 = Medium, 2 = Hard
     pub timestamp: u64,
     pub game_hash: BytesN<32>,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ScoreSubmittedEvent {
+    #[topic]
+    pub player: Address,
+    pub score: u32,
+    pub difficulty: u32,
+    pub timestamp: u64,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AdminTransferredEvent {
+    #[topic]
+    pub previous_admin: Address,
+    pub new_admin: Address,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PauseStateChangedEvent {
+    #[topic]
+    pub admin: Address,
+    pub paused: bool,
 }
 
 fn bump_instance(env: &Env) {
@@ -92,6 +118,11 @@ impl SnowmotionLeaderboard {
 
         env.storage().instance().set(&DataKey::Admin, &new_admin);
         bump_instance(&env);
+        AdminTransferredEvent {
+            previous_admin: current_admin,
+            new_admin,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -110,6 +141,7 @@ impl SnowmotionLeaderboard {
 
         env.storage().instance().set(&DataKey::Paused, &paused);
         bump_instance(&env);
+        PauseStateChangedEvent { admin, paused }.publish(&env);
         Ok(())
     }
 
@@ -212,9 +244,14 @@ impl SnowmotionLeaderboard {
             .set(&DataKey::Leaderboard, &new_board);
         bump_instance(&env);
 
-        // Emit leaderboard update event
-        env.events()
-            .publish((symbol_short!("score"), player), score);
+        // Emit strongly-typed leaderboard update event
+        ScoreSubmittedEvent {
+            player,
+            score,
+            difficulty,
+            timestamp,
+        }
+        .publish(&env);
 
         Ok(score)
     }
