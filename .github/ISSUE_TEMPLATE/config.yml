@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/QreeGames/snowmotion/security/advisories/new
+    about: Report smart contract or relayer security issues privately.
+  - name: Live SnowMotion Game
+    url: https://snowmotion.vercel.app
+    about: Play SnowMotion on Stellar Testnet.

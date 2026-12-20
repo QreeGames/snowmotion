@@ -1,0 +1,31 @@
+name: Feature Request
+description: Propose a new Stellar/Soroban feature, character, power-up, or DX enhancement
+title: "[FEAT] "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Domain
+      options:
+        - Smart Contracts (Rust / Soroban)
+        - Backend / Relayer / Anti-Cheat
+        - Frontend / Gameplay / Audio
+        - Web3 / Stellar Wallets
+        - Docs / Testing
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Opportunity
+      description: What problem does this solve for SnowMotion players or Stellar contributors?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution & Target Files
+      description: Outline the design, affected files, and how it should be tested.
+    validations:
+      required: true

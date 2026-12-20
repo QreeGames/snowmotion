@@ -1,0 +1,43 @@
+name: Scoped Sprint / Wave Task
+description: Create a scoped, contributor-ready issue for open-source sprint cycles
+title: "[DOMAIN] "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: complexity
+    attributes:
+      label: Complexity Tier
+      options:
+        - Trivial (100 pts / 1-2 days)
+        - Medium (150 pts / 3-4 days)
+        - High (200 pts / 5-7 days)
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context & Goal
+      description: Explain why this task matters and how it fits into SnowMotion on Stellar.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Target Files
+      description: Exact file paths to modify or create.
+    validations:
+      required: true
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of Scope
+      description: Explicitly list what should NOT be changed to prevent overlapping PRs.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria & Verification Commands
+      description: Concrete checklist and commands (`cargo test`, `npm test`, etc.) required for merge into `dev`.
+    validations:
+      required: true

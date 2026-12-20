@@ -1,0 +1,38 @@
+name: Bug Report
+description: Report a bug in SnowMotion's frontend, backend relayer, or Soroban contract
+title: "[BUG] "
+labels: ["bug", "triage"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Frontend (React / Gameplay / Wallet UX)
+        - Backend (Express / Prisma / Anti-Cheat / Relayer)
+        - Smart Contracts (Soroban / Rust)
+        - CI / Deployment
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: Clear description of what went wrong and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. Observe error ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser / Wallet (Freighter, Albedo, xBull, Guest) / Network (Testnet/Mainnet) / OS.
