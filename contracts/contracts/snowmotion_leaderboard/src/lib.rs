@@ -3,6 +3,14 @@ use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, Address, BytesN, Env, Vec,
 };
 
+const DAY_IN_LEDGERS: u32 = 17_280;
+const INSTANCE_LIFETIME_THRESHOLD: u32 = 15 * DAY_IN_LEDGERS;
+const INSTANCE_BUMP_AMOUNT: u32 = 30 * DAY_IN_LEDGERS;
+const PERSISTENT_LIFETIME_THRESHOLD: u32 = 30 * DAY_IN_LEDGERS;
+const PERSISTENT_BUMP_AMOUNT: u32 = 90 * DAY_IN_LEDGERS;
+
+const MAX_LEADERBOARD_ENTRIES: u32 = 50;
+
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -12,12 +20,14 @@ pub enum Error {
     InvalidDifficulty = 3,
     GameAlreadyRecorded = 4,
     Unauthorized = 5,
+    ContractPaused = 6,
 }
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DataKey {
     Admin,
+    Paused,
     Leaderboard,
     GameHash(BytesN<32>),
     PlayerBest(Address),
@@ -33,7 +43,17 @@ pub struct ScoreEntry {
     pub game_hash: BytesN<32>,
 }
 
-const MAX_LEADERBOARD_ENTRIES: u32 = 50;
+fn bump_instance(env: &Env) {
+    env.storage()
+        .instance()
+        .extend_ttl(INSTANCE_LIFETIME_THRESHOLD, INSTANCE_BUMP_AMOUNT);
+}
+
+fn bump_persistent(env: &Env, key: &DataKey) {
+    env.storage()
+        .persistent()
+        .extend_ttl(key, PERSISTENT_LIFETIME_THRESHOLD, PERSISTENT_BUMP_AMOUNT);
+}
 
 #[contract]
 pub struct SnowmotionLeaderboard;
@@ -46,10 +66,14 @@ impl SnowmotionLeaderboard {
             return Err(Error::AlreadyInitialized);
         }
         env.storage().instance().set(&DataKey::Admin, &admin);
+        env.storage().instance().set(&DataKey::Paused, &false);
 
         let empty_board: Vec<ScoreEntry> = Vec::new(&env);
-        env.storage().instance().set(&DataKey::Leaderboard, &empty_board);
+        env.storage()
+            .instance()
+            .set(&DataKey::Leaderboard, &empty_board);
 
+        bump_instance(&env);
         Ok(())
     }
 
@@ -59,6 +83,34 @@ impl SnowmotionLeaderboard {
             .instance()
             .get(&DataKey::Admin)
             .ok_or(Error::NotInitialized)
+    }
+
+    /// Transfer contract admin / relayer privileges to a new address.
+    pub fn set_admin(env: Env, new_admin: Address) -> Result<(), Error> {
+        let current_admin = Self::get_admin(env.clone())?;
+        current_admin.require_auth();
+
+        env.storage().instance().set(&DataKey::Admin, &new_admin);
+        bump_instance(&env);
+        Ok(())
+    }
+
+    /// Returns whether score submissions are currently paused.
+    pub fn is_paused(env: Env) -> bool {
+        env.storage()
+            .instance()
+            .get(&DataKey::Paused)
+            .unwrap_or(false)
+    }
+
+    /// Emergency pause/unpause control restricted to contract admin.
+    pub fn set_paused(env: Env, paused: bool) -> Result<(), Error> {
+        let admin = Self::get_admin(env.clone())?;
+        admin.require_auth();
+
+        env.storage().instance().set(&DataKey::Paused, &paused);
+        bump_instance(&env);
+        Ok(())
     }
 
     /// Check if a game session hash has already been registered (replay guard).
@@ -82,8 +134,7 @@ impl SnowmotionLeaderboard {
             .unwrap_or(0)
     }
 
-    /// Submit a verified game score.
-    /// Either the player signs directly or the admin signs to relay.
+    /// Submit a verified game score (authorized backend relayer).
     pub fn submit_score(
         env: Env,
         player: Address,
@@ -91,6 +142,10 @@ impl SnowmotionLeaderboard {
         difficulty: u32,
         game_hash: BytesN<32>,
     ) -> Result<u32, Error> {
+        if Self::is_paused(env.clone()) {
+            return Err(Error::ContractPaused);
+        }
+
         if difficulty > 2 {
             return Err(Error::InvalidDifficulty);
         }
@@ -106,17 +161,19 @@ impl SnowmotionLeaderboard {
 
         let timestamp = env.ledger().timestamp();
 
-        // Mark game hash as recorded
-        env.storage()
-            .persistent()
-            .set(&DataKey::GameHash(game_hash.clone()), &true);
+        // Mark game hash as recorded with extended TTL
+        let hash_key = DataKey::GameHash(game_hash.clone());
+        env.storage().persistent().set(&hash_key, &true);
+        bump_persistent(&env, &hash_key);
 
         // Update player best score if higher
         let current_best = Self::get_player_best(env.clone(), player.clone());
+        let best_key = DataKey::PlayerBest(player.clone());
         if score > current_best {
-            env.storage()
-                .persistent()
-                .set(&DataKey::PlayerBest(player.clone()), &score);
+            env.storage().persistent().set(&best_key, &score);
+            bump_persistent(&env, &best_key);
+        } else if env.storage().persistent().has(&best_key) {
+            bump_persistent(&env, &best_key);
         }
 
         // Insert into leaderboard sorted descending by score
@@ -153,6 +210,7 @@ impl SnowmotionLeaderboard {
         env.storage()
             .instance()
             .set(&DataKey::Leaderboard, &new_board);
+        bump_instance(&env);
 
         // Emit leaderboard update event
         env.events()
