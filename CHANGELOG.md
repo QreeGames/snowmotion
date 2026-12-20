@@ -5,8 +5,10 @@ This project adheres to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
 ### Added
-- **Soroban Smart Contract v2**:
+- **Soroban Smart Contract v2** deployed on Stellar Testnet (`CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW`):
   - Instance and persistent storage TTL extension (`extend_ttl`) across all ledger entries.
   - Strongly-typed `#[contractevent]` structs (`ScoreSubmittedEvent`, `AdminTransferredEvent`, `PauseStateChangedEvent`, `AchievementUnlockedEvent`, `PlayerAliasUpdatedEvent`, `SeasonStartedEvent`).
   - Cumulative on-chain `PlayerStats` profiles and bitmask achievement badges (`FIRST_GAME`, `SCORE_25`, `SCORE_50`, `SCORE_100`, `HARD_VICTOR`, `VETERAN_10`).
