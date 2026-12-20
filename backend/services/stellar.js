@@ -1,27 +1,54 @@
 const StellarSdk = require("@stellar/stellar-sdk");
-const { exec } = require("child_process");
-const { promisify } = require("util");
-const execAsync = promisify(exec);
 
-const { rpc: SorobanRpc, Keypair, Networks, TransactionBuilder, Contract, nativeToScVal, scValToNative } = StellarSdk;
+const {
+	rpc: SorobanRpc,
+	Keypair,
+	StrKey,
+	Networks,
+	TransactionBuilder,
+	Contract,
+	nativeToScVal,
+	scValToNative,
+} = StellarSdk;
 
-const RPC_URL = process.env.RPC_URL || "https://soroban-testnet.stellar.org";
-const CONTRACT_ID = process.env.CONTRACT_ADDRESS || "CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7";
-const NETWORK_PASSPHRASE = process.env.STELLAR_NETWORK === "mainnet" ? Networks.PUBLIC : Networks.TESTNET;
+const DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
+const DEFAULT_CONTRACT_ID =
+	"CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7";
 
-function getCleanSecretKey() {
-	const raw = (process.env.STELLAR_SECRET_KEY || process.env.GAME_SIGNING_KEY || "SDVZOLWJ3D2RBCDB3JJ3FT4S75BUDM7MJ3WN7G3JNI2HWI4S77JSGA7H").trim();
-	return raw.replace(/^0x/, "");
+function getNetworkConfig() {
+	const network =
+		process.env.STELLAR_NETWORK === "mainnet" ? "mainnet" : "testnet";
+	const networkPassphrase =
+		network === "mainnet" ? Networks.PUBLIC : Networks.TESTNET;
+	const rpcUrl = process.env.RPC_URL || DEFAULT_RPC_URL;
+	const contractId = process.env.CONTRACT_ADDRESS || DEFAULT_CONTRACT_ID;
+
+	return {
+		network,
+		networkPassphrase,
+		rpcUrl,
+		contractId,
+	};
 }
 
 function getKeypair() {
-	return Keypair.fromSecret(getCleanSecretKey());
+	const raw = (process.env.STELLAR_SECRET_KEY || "").trim();
+	if (!raw) {
+		return null;
+	}
+	if (!StrKey.isValidEd25519SecretSeed(raw)) {
+		throw new Error(
+			"Invalid STELLAR_SECRET_KEY: expected a valid Stellar Ed25519 secret seed (S...)"
+		);
+	}
+	return Keypair.fromSecret(raw);
 }
 
 function getRelayerAddress() {
 	try {
-		return getKeypair().publicKey();
-	} catch (e) {
+		const kp = getKeypair();
+		return kp ? kp.publicKey() : null;
+	} catch {
 		return null;
 	}
 }
@@ -31,141 +58,181 @@ function generateGuestAddress() {
 }
 
 function isValidStellarAddress(addr) {
-	return typeof addr === "string" && /^G[A-Z2-7]{55}$/.test(addr);
+	if (typeof addr !== "string") return false;
+	try {
+		return StrKey.isValidEd25519PublicKey(addr);
+	} catch {
+		return false;
+	}
 }
 
 function parseGameHash(gameHash) {
-	const clean = (gameHash || "").replace(/^0x/, "");
+	const clean = String(gameHash || "").replace(/^0x/, "");
 	if (clean.length === 64 && /^[0-9a-fA-F]{64}$/.test(clean)) {
 		return Buffer.from(clean, "hex");
 	}
-	// Fallback 32-byte deterministic buffer
-	const buf = Buffer.alloc(32);
-	Buffer.from(clean || "snowmotion").copy(buf);
-	return buf;
+	throw new Error("Invalid gameHash: expected a 32-byte hex-encoded SHA-256 digest");
 }
 
 /**
- * Submit verified score directly to Soroban smart contract on Stellar.
- * Returns the true 64-character hex Stellar transaction hash.
+ * Submit a verified score directly to the Soroban smart contract on Stellar.
+ * Requires STELLAR_SECRET_KEY to be configured for the authorized relayer account.
  */
 async function submitScoreOnChain({ player, score, difficulty, gameHash }) {
-	const safePlayer = isValidStellarAddress(player)
-		? player
-		: "GBELXTVUSO745SBIL6OINE3FR3YB4BTXKOL5BY7LK6GC5AOQJCZOVMBX";
+	if (!isValidStellarAddress(player)) {
+		throw new Error("Invalid Stellar player address (expected G... StrKey)");
+	}
 
+	const keypair = getKeypair();
+	if (!keypair) {
+		throw new Error(
+			"Relayer STELLAR_SECRET_KEY is not configured; skipping on-chain submission"
+		);
+	}
+
+	const { rpcUrl, contractId, networkPassphrase } = getNetworkConfig();
 	const safeDifficulty = Math.max(0, Math.min(Number(difficulty) || 0, 2));
 	const safeScore = Math.max(0, Math.floor(Number(score) || 0));
 	const hashBuffer = parseGameHash(gameHash);
 
-	// Attempt 1: Direct Soroban RPC via @stellar/stellar-sdk
-	try {
-		const keypair = getKeypair();
-		const server = new SorobanRpc.Server(RPC_URL);
-		const contract = new Contract(CONTRACT_ID);
+	const server = new SorobanRpc.Server(rpcUrl);
+	const contract = new Contract(contractId);
+	const account = await server.getAccount(keypair.publicKey());
 
-		const account = await server.getAccount(keypair.publicKey());
+	const op = contract.call(
+		"submit_score",
+		nativeToScVal(player, { type: "address" }),
+		nativeToScVal(safeScore, { type: "u32" }),
+		nativeToScVal(safeDifficulty, { type: "u32" }),
+		nativeToScVal(hashBuffer, { type: "bytes" })
+	);
 
-		const op = contract.call(
-			"submit_score",
-			nativeToScVal(safePlayer, { type: "address" }),
-			nativeToScVal(safeScore, { type: "u32" }),
-			nativeToScVal(safeDifficulty, { type: "u32" }),
-			nativeToScVal(hashBuffer, { type: "bytes" })
+	const tx = new TransactionBuilder(account, {
+		fee: "100000",
+		networkPassphrase,
+	})
+		.addOperation(op)
+		.setTimeout(30)
+		.build();
+
+	const preparedTx = await server.prepareTransaction(tx);
+	preparedTx.sign(keypair);
+
+	const sendResult = await server.sendTransaction(preparedTx);
+
+	if (sendResult.status === "ERROR") {
+		throw new Error(
+			`Soroban RPC submission error: ${JSON.stringify(
+				sendResult.errorResult || sendResult.errorResultXdr || sendResult
+			)}`
 		);
-
-		const tx = new TransactionBuilder(account, {
-			fee: "100000",
-			networkPassphrase: NETWORK_PASSPHRASE,
-		})
-			.addOperation(op)
-			.setTimeout(30)
-			.build();
-
-		const preparedTx = await server.prepareTransaction(tx);
-		preparedTx.sign(keypair);
-
-		const sendResult = await server.sendTransaction(preparedTx);
-
-		if (sendResult.status === "ERROR") {
-			throw new Error(`Soroban RPC submission error: ${JSON.stringify(sendResult.errorResultXdr || sendResult)}`);
-		}
-
-		const txHash = sendResult.hash;
-
-		// Poll for confirmation
-		if (sendResult.status === "PENDING") {
-			let getResponse = await server.getTransaction(txHash);
-			let attempts = 0;
-			while (getResponse.status === "NOT_FOUND" && attempts < 15) {
-				await new Promise((r) => setTimeout(r, 1000));
-				getResponse = await server.getTransaction(txHash);
-				attempts++;
-			}
-		}
-
-		return {
-			txHash,
-			status: "SUCCESS",
-		};
-	} catch (sdkError) {
-		console.warn("Stellar SDK submit failed, trying CLI fallback:", sdkError.message);
-
-		// Attempt 2: CLI invocation fallback if stellar CLI is present
-		try {
-			const hashHex = hashBuffer.toString("hex");
-			const cmd = `stellar contract invoke --id ${CONTRACT_ID} --source alice --network testnet -- submit_score --player ${safePlayer} --score ${safeScore} --difficulty ${safeDifficulty} --game_hash ${hashHex}`;
-			const { stdout, stderr } = await execAsync(cmd, { timeout: 25000 });
-			const combined = `${stdout}\n${stderr}`;
-			const match = combined.match(/Signing transaction:\s*([a-fA-F0-9]{64})/);
-
-			if (match && match[1]) {
-				return {
-					txHash: match[1].toLowerCase(),
-					status: "SUCCESS",
-				};
-			}
-		} catch (cliError) {
-			console.error("Stellar CLI invoke also failed:", cliError.message);
-		}
-
-		throw sdkError;
 	}
+
+	const txHash = sendResult.hash;
+
+	// Poll Soroban RPC for transaction finality
+	if (sendResult.status === "PENDING") {
+		let getResponse = await server.getTransaction(txHash);
+		let attempts = 0;
+		while (getResponse.status === "NOT_FOUND" && attempts < 15) {
+			await new Promise((resolve) => setTimeout(resolve, 1000));
+			getResponse = await server.getTransaction(txHash);
+			attempts += 1;
+		}
+		if (getResponse.status === "FAILED") {
+			throw new Error(`Soroban transaction failed on-chain: ${txHash}`);
+		}
+	}
+
+	return {
+		txHash,
+		status: "SUCCESS",
+	};
 }
 
 /**
- * Fetch leaderboard from on-chain Soroban contract storage.
+ * Helper to simulate read-only Soroban contract invocations without requiring a funded relayer key.
+ */
+async function simulateReadOnly(methodName, args = []) {
+	const { rpcUrl, contractId, networkPassphrase } = getNetworkConfig();
+	const server = new SorobanRpc.Server(rpcUrl);
+	const contract = new Contract(contractId);
+
+	const sourcePublicKey = getRelayerAddress() || generateGuestAddress();
+	let account;
+	try {
+		account = await server.getAccount(sourcePublicKey);
+	} catch {
+		account = new StellarSdk.Account(sourcePublicKey, "0");
+	}
+
+	const op = contract.call(methodName, ...args);
+	const tx = new TransactionBuilder(account, {
+		fee: "100",
+		networkPassphrase,
+	})
+		.addOperation(op)
+		.setTimeout(30)
+		.build();
+
+	const simResult = await server.simulateTransaction(tx);
+	if (simResult.result && simResult.result.retval) {
+		return scValToNative(simResult.result.retval);
+	}
+	return null;
+}
+
+/**
+ * Fetch global leaderboard from on-chain Soroban contract storage.
  */
 async function getOnChainLeaderboard() {
 	try {
-		const server = new SorobanRpc.Server(RPC_URL);
-		const contract = new Contract(CONTRACT_ID);
-		const keypair = getKeypair();
-		const account = await server.getAccount(keypair.publicKey());
-
-		const op = contract.call("get_leaderboard");
-		const tx = new TransactionBuilder(account, {
-			fee: "100",
-			networkPassphrase: NETWORK_PASSPHRASE,
-		})
-			.addOperation(op)
-			.setTimeout(30)
-			.build();
-
-		const simResult = await server.simulateTransaction(tx);
-		if (simResult.result && simResult.result.retval) {
-			const parsed = scValToNative(simResult.result.retval);
-			if (Array.isArray(parsed)) {
-				return parsed.map((item) => ({
-					address: item.player,
-					score: Number(item.score),
-					difficulty: Number(item.difficulty),
-					timestamp: Number(item.timestamp) * 1000,
-				}));
-			}
+		const parsed = await simulateReadOnly("get_leaderboard");
+		if (Array.isArray(parsed)) {
+			return parsed.map((item) => ({
+				address: item.player,
+				score: Number(item.score),
+				difficulty: Number(item.difficulty),
+				timestamp: Number(item.timestamp) * 1000,
+			}));
 		}
 	} catch (err) {
-		console.warn("Could not fetch leaderboard directly via Soroban RPC:", err.message);
+		console.warn(
+			"Could not fetch leaderboard directly via Soroban RPC:",
+			err.message
+		);
+	}
+	return null;
+}
+
+/**
+ * Fetch per-player profile stats and achievement badges from on-chain Soroban storage.
+ */
+async function getPlayerStatsOnChain(player) {
+	if (!isValidStellarAddress(player)) {
+		return null;
+	}
+	try {
+		const parsed = await simulateReadOnly("get_player_stats", [
+			nativeToScVal(player, { type: "address" }),
+		]);
+		if (parsed && typeof parsed === "object") {
+			return {
+				gamesPlayed: Number(parsed.games_played || 0),
+				totalScore: Number(parsed.total_score || 0),
+				bestScore: Number(parsed.best_score || 0),
+				bestEasy: Number(parsed.best_easy || 0),
+				bestMedium: Number(parsed.best_medium || 0),
+				bestHard: Number(parsed.best_hard || 0),
+				lastPlayed: Number(parsed.last_played || 0) * 1000,
+				achievementsMask: Number(parsed.achievements_mask || 0),
+			};
+		}
+	} catch (err) {
+		console.warn(
+			"Could not fetch player stats directly via Soroban RPC:",
+			err.message
+		);
 	}
 	return null;
 }
@@ -173,7 +240,10 @@ async function getOnChainLeaderboard() {
 module.exports = {
 	submitScoreOnChain,
 	getOnChainLeaderboard,
+	getPlayerStatsOnChain,
+	getNetworkConfig,
 	isValidStellarAddress,
 	getRelayerAddress,
 	generateGuestAddress,
+	parseGameHash,
 };
