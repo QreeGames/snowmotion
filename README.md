@@ -1,109 +1,110 @@
-# ❄️ SnowMotion
+# SnowMotion
 
 [![CI Pipeline](https://github.com/QreeGames/snowmotion/actions/workflows/ci.yml/badge.svg)](https://github.com/QreeGames/snowmotion/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Stellar](https://img.shields.io/badge/Blockchain-Stellar%20Soroban-black?logo=stellar)](https://stellar.org)
-[![React](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TypeScript-blue?logo=react)](https://react.dev)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Stellar Soroban](https://img.shields.io/badge/Stellar-Soroban%20v27-black?logo=stellar)](https://stellar.org)
+[![React 19 + TS](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TypeScript-blue?logo=react)](https://react.dev)
+[![Open Issues](https://img.shields.io/github/issues/QreeGames/snowmotion)](https://github.com/QreeGames/snowmotion/issues)
 
-A fast-paced, tamper-proof Web3 arcade game built on the **Stellar blockchain** using **Soroban smart contracts**, gasless backend score attestation, Turso SQLite database persistence via Prisma ORM, multi-character selection, neo-brutalist visuals, and a hardware-accelerated Web Audio synthesizer.
+![SnowMotion Arcade Preview](frontend/public/og-image.png)
+
+**SnowMotion** is an open-source, 60 FPS Web3 arcade game built natively on the **Stellar** blockchain using **Soroban smart contracts**. Players assemble winter champions in strict part sequence, dodge hazards, chain power-ups, and submit tamper-proof scores on-chain with gasless relayer attestation and zero wallet friction.
+
+| Resource | Link |
+| --- | --- |
+| Live App (Testnet) | [https://snowmotion.vercel.app](https://snowmotion.vercel.app) |
+| Soroban Contract | [`CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7`](https://stellar.expert/explorer/testnet/contract/CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7) |
+| Architecture Guide | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Smart Contract Docs | [contracts/README.md](contracts/README.md) |
+| Open Issues / Sprint Backlog | [GitHub Issues](https://github.com/QreeGames/snowmotion/issues) |
+| Contributing & Security | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) |
 
 ---
 
-## 🎮 Key Features
+## Core Features
 
-- **Multi-Character Selection:** Choose between **Frosty Snowman**, **Cyber Bot-3000**, **Yeti the Savage**, and **Ginger Defender**, each with unique part-collection sequences and visual accessories.
-- **Neo-Brutalist Aesthetic:** High-contrast color blocks, sharp borders, hard offset shadows, responsive mobile/desktop layouts, and zero visual clutter.
-- **Gasless Web3 Experience:** Players connect their Stellar wallet (Freighter, Albedo, xBull, LOBSTR) and play seamlessly without paying gas or signing transaction popups after every session.
-- **Tamper-Proof On-Chain Leaderboard:** Soroban smart contract records top verified scores directly on the Stellar ledger with replay protection and server attestation.
-- **Server-Side Anti-Cheat & Rate Limiting:** Duration verification, physics-bounded score pacing validation, unique cryptographic session salt hashes, and IP-based rate limiting.
-- **Turso / SQLite via Prisma ORM:** Resilient serverless database caching sessions, user scores, and instant leaderboard fallbacks.
-- **Built-in Retro Audio Synthesizer:** Zero-dependency sound effects powered by native Web Audio API (chimes, fanfare combos, retro buzzers, and persistent mute controls).
-- **Session Persistence & Reload Guard:** Automatically auto-saves gameplay in local storage and guards against accidental browser reload.
+- **Stellar-Native Soroban Smart Contract (`contracts/`):**
+  - Top-50 global, per-difficulty (Easy / Medium / Hard), and seasonal leaderboards.
+  - Cumulative on-chain `PlayerStats` and bitmask achievement badges (`FIRST_GAME`, `25+ CLUB`, `50+ ELITE`, `CENTURY`, `HARD VICTOR`, `VETERAN`).
+  - Direct player-signed display aliases (`set_player_alias`) with `player.require_auth()`.
+  - Replay attack prevention via 32-byte SHA-256 `game_hash`, storage TTL extension (`extend_ttl`), strongly-typed `#[contractevent]` emissions, admin rotation, and emergency pause.
+- **Gasless Relayer & Anti-Cheat (`backend/`):**
+  - Modular Express API (`routes/`, `middleware/`, `validators/`, `services/`) with strict Stellar Ed25519 StrKey validation, pacing/duration anti-cheat bounds, per-IP rate limiting, and Prisma SQLite/Turso storage.
+- **Multi-Wallet & Frictionless Guest Play (`frontend/`):**
+  - Connect **Freighter**, **Albedo** (`@albedo-link/intent`), or **xBull**, or play immediately in Guest Mode with an auto-generated Stellar Ed25519 identity.
+  - 4 playable champions (`Frosty Snowman`, `Cyber Bot-3000`, `Yeti the Savage`, `Ginger Defender`), Neo-Brutalist UI, session persistence, and a zero-dependency Web Audio synthesizer.
 
 ---
 
-## 🏗️ Project Architecture
+## Architecture Overview
 
-```
-snowmotion/
-├── .github/
-│   └── workflows/
-│       └── ci.yml          # Automated CI (Frontend, Backend, Rust Soroban contracts)
-├── frontend/               # React 19 + TypeScript + Vite + Tailwind CSS
-│   ├── src/
-│   │   ├── components/     # Game canvas, Leaderboard, Wallet Modal, UI
-│   │   ├── hooks/          # useStellarWallet, useWeb3
-│   │   ├── store/          # Zustand game store & state persistence
-│   │   └── utils/          # Native Stellar wallet connectors & sound synth
-│   └── package.json
-├── backend/                # Node.js + Express API server
-│   ├── prisma/             # Prisma schema for Turso / SQLite (libSQL)
-│   ├── services/           # Soroban RPC submission & Prisma client
-│   ├── server.js           # Anti-cheat verification, session hashing, API routes
-│   └── package.json
-├── contracts/              # Soroban smart contracts in Rust
-│   └── contracts/snowmotion_leaderboard/
-│       ├── src/lib.rs      # Leaderboard contract with replay guards & relayer auth
-│       ├── src/test.rs     # Rust unit tests
-│       └── Cargo.toml
-├── vercel.json             # Vercel deployment configuration
-├── CONTRIBUTING.md         # Open-source contributor guide
-├── LICENSE                 # MIT License
-└── README.md
+```mermaid
+flowchart LR
+    A["Frontend (React 19 + Zustand)"] -->|"POST /api/start-game & /submit-score"| B["Backend Relayer (Express + Prisma)"]
+    A -->|"Freighter / Albedo / xBull"| W["Stellar Wallets"]
+    B -->|"Anti-Cheat & StrKey Check"| DB["SQLite / Turso DB"]
+    B -->|"Soroban RPC submit_score"| C["Soroban Contract (Stellar Testnet)"]
+    C -->|"Typed #[contractevent] + TTL Storage"| L["Leaderboards, Profiles & Badges"]
 ```
 
+Full sequence diagrams and storage schemas live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ---
 
-## 🚀 Getting Started
+## Quickstart (Zero External Credentials Needed)
 
-### 1. Prerequisites
-- **Node.js**: v20 or higher
-- **Rust**: 1.84+ with target `wasm32v1-none` (`rustup target add wasm32v1-none`)
-- **Stellar CLI**: (optional, for contract deployment)
+### Prerequisites
+- **Node.js** v22+
+- **Rust** stable toolchain with `rustfmt`, `clippy`, and `wasm32v1-none` target (`rustup target add wasm32v1-none`)
 
-### 2. Backend Setup
+### 1. Backend (Local SQLite)
 ```bash
 cd backend
 npm install
 cp .env.example .env
-# Fill in your TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, and STELLAR_SECRET_KEY
+npm run db:setup
+npm test
 npm run dev
 ```
 
-### 3. Frontend Setup
+### 2. Frontend
 ```bash
 cd frontend
 npm install
 cp .env.example .env
-# Set VITE_API_URL to your backend (defaults to http://localhost:3001)
+npm test
 npm run dev
 ```
 
-### 4. Smart Contract Compilation & Tests
+### 3. Soroban Smart Contracts
 ```bash
+cargo fmt --manifest-path contracts/Cargo.toml -- --check
+cargo clippy --manifest-path contracts/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path contracts/Cargo.toml
-cargo check --target wasm32v1-none --release --manifest-path contracts/contracts/snowmotion_leaderboard/Cargo.toml
+cargo build --target wasm32v1-none --release --manifest-path contracts/contracts/snowmotion_leaderboard/Cargo.toml
 ```
 
 ---
 
-## 🛡️ Smart Contract Details (Stellar Testnet)
+## Testing & Verification
 
-- **Contract ID:** [`CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7`](https://stellar.expert/explorer/testnet/contract/CCDANXNV2JNHTVJLTUMAPM77KQHNIYON7TKDXH3J7YYWLTH6NPRHSBK7)
-- **Functions:**
-  - `submit_score(player, score, difficulty, game_hash)` - Records verified score (relayer-attested).
-  - `get_leaderboard()` - Returns top global scores sorted descending.
-  - `get_player_best(player)` - Returns high score for a specific wallet address.
-  - `is_game_recorded(game_hash)` - Checks replay protection status.
+Every PR targeting `dev` or `master` runs our automated CI matrix:
+- **Contracts (14 Rust tests):** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `wasm32v1-none` release build.
+- **Backend (11 Node tests):** `node:test` unit + live HTTP integration tests covering StrKey validation, rate limits, anti-cheat bounds, replay guards, and player stats.
+- **Frontend (14 Vitest tests):** ESLint, TypeScript check (`tsc -b`), Vitest unit tests (gameplay store, smart spawn, StrKey CRC16 checksum, achievements), and Vite production build.
 
 ---
 
-## 🤝 Contributing
+## Contributing & Roadmap
 
-Contributions are welcome! Please check out [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions and contribution guidelines.
+SnowMotion is built for open-source contributors across Rust/Soroban, Node.js, and React/TypeScript. All pull requests target the **`dev`** branch.
+
+- Browse scoped issues in [GitHub Issues](https://github.com/QreeGames/snowmotion/issues).
+- Follow setup and PR guidelines in [CONTRIBUTING.md](CONTRIBUTING.md).
+- Read [CHANGELOG.md](CHANGELOG.md) for recent releases and ongoing work.
 
 ---
 
-## 📄 License
+## License
 
-This project is open-source under the [MIT License](LICENSE).
+Open-source under the [MIT License](LICENSE).
