@@ -1,6 +1,7 @@
 #![no_std]
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env,
+    String, Vec,
 };
 
 const DAY_IN_LEDGERS: u32 = 17_280;
@@ -10,6 +11,8 @@ const PERSISTENT_LIFETIME_THRESHOLD: u32 = 30 * DAY_IN_LEDGERS;
 const PERSISTENT_BUMP_AMOUNT: u32 = 90 * DAY_IN_LEDGERS;
 
 const MAX_LEADERBOARD_ENTRIES: u32 = 50;
+const MIN_ALIAS_LEN: u32 = 2;
+const MAX_ALIAS_LEN: u32 = 20;
 
 pub const BADGE_FIRST_GAME: u32 = 1 << 0;
 pub const BADGE_SCORE_25: u32 = 1 << 1;
@@ -28,6 +31,7 @@ pub enum Error {
     GameAlreadyRecorded = 4,
     Unauthorized = 5,
     ContractPaused = 6,
+    InvalidAlias = 7,
 }
 
 #[contracttype]
@@ -35,12 +39,15 @@ pub enum Error {
 pub enum DataKey {
     Admin,
     Paused,
+    CurrentSeason,
     Leaderboard,
     DifficultyLeaderboard(u32),
+    SeasonLeaderboard(u32),
     TotalGames,
     GameHash(BytesN<32>),
     PlayerBest(Address),
     PlayerStats(Address),
+    PlayerAlias(Address),
 }
 
 #[contracttype]
@@ -99,6 +106,23 @@ pub struct AchievementUnlockedEvent {
     pub player: Address,
     pub newly_unlocked_mask: u32,
     pub total_mask: u32,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PlayerAliasUpdatedEvent {
+    #[topic]
+    pub player: Address,
+    pub alias: String,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SeasonStartedEvent {
+    #[topic]
+    pub season: u32,
+    pub admin: Address,
+    pub timestamp: u64,
 }
 
 fn bump_instance(env: &Env) {
@@ -177,6 +201,7 @@ impl SnowmotionLeaderboard {
         }
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Paused, &false);
+        env.storage().instance().set(&DataKey::CurrentSeason, &1u32);
         env.storage().instance().set(&DataKey::TotalGames, &0u64);
 
         let empty_board: Vec<ScoreEntry> = Vec::new(&env);
@@ -236,6 +261,67 @@ impl SnowmotionLeaderboard {
             .instance()
             .get(&DataKey::TotalGames)
             .unwrap_or(0)
+    }
+
+    /// Returns the active competitive season number (1-indexed).
+    pub fn get_current_season(env: Env) -> u32 {
+        env.storage()
+            .instance()
+            .get(&DataKey::CurrentSeason)
+            .unwrap_or(1)
+    }
+
+    /// Advance to a new competitive season while preserving previous season leaderboards.
+    pub fn start_new_season(env: Env) -> Result<u32, Error> {
+        let admin = Self::get_admin(env.clone())?;
+        admin.require_auth();
+
+        let next_season = Self::get_current_season(env.clone()).saturating_add(1);
+        env.storage()
+            .instance()
+            .set(&DataKey::CurrentSeason, &next_season);
+        bump_instance(&env);
+
+        SeasonStartedEvent {
+            season: next_season,
+            admin,
+            timestamp: env.ledger().timestamp(),
+        }
+        .publish(&env);
+
+        Ok(next_season)
+    }
+
+    /// Returns the leaderboard for a specific season (1-indexed).
+    pub fn get_season_leaderboard(env: Env, season: u32) -> Vec<ScoreEntry> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::SeasonLeaderboard(season))
+            .unwrap_or_else(|| Vec::new(&env))
+    }
+
+    /// Allows a player to directly sign and register their on-chain arcade display alias.
+    pub fn set_player_alias(env: Env, player: Address, alias: String) -> Result<(), Error> {
+        player.require_auth();
+
+        let len = alias.len();
+        if !(MIN_ALIAS_LEN..=MAX_ALIAS_LEN).contains(&len) {
+            return Err(Error::InvalidAlias);
+        }
+
+        let alias_key = DataKey::PlayerAlias(player.clone());
+        env.storage().persistent().set(&alias_key, &alias);
+        bump_persistent(&env, &alias_key);
+
+        PlayerAliasUpdatedEvent { player, alias }.publish(&env);
+        Ok(())
+    }
+
+    /// Returns the on-chain display alias registered by a player, if any.
+    pub fn get_player_alias(env: Env, player: Address) -> Option<String> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::PlayerAlias(player))
     }
 
     /// Check if a game session hash has already been registered (replay guard).
@@ -392,10 +478,27 @@ impl SnowmotionLeaderboard {
             .persistent()
             .get(&diff_key)
             .unwrap_or_else(|| Vec::new(&env));
-        let updated_diff =
-            insert_sorted_entry(&env, &diff_board, new_entry, MAX_LEADERBOARD_ENTRIES);
+        let updated_diff = insert_sorted_entry(
+            &env,
+            &diff_board,
+            new_entry.clone(),
+            MAX_LEADERBOARD_ENTRIES,
+        );
         env.storage().persistent().set(&diff_key, &updated_diff);
         bump_persistent(&env, &diff_key);
+
+        // Update current seasonal leaderboard
+        let season = Self::get_current_season(env.clone());
+        let season_key = DataKey::SeasonLeaderboard(season);
+        let season_board: Vec<ScoreEntry> = env
+            .storage()
+            .persistent()
+            .get(&season_key)
+            .unwrap_or_else(|| Vec::new(&env));
+        let updated_season =
+            insert_sorted_entry(&env, &season_board, new_entry, MAX_LEADERBOARD_ENTRIES);
+        env.storage().persistent().set(&season_key, &updated_season);
+        bump_persistent(&env, &season_key);
 
         // Increment global game counter
         let total_games = Self::get_total_games(env.clone()).saturating_add(1);
