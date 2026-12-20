@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
-import { gameApi } from "../services/gameApi";
+import React, { useState, useEffect, useCallback } from "react";
+import { gameApi, type PlayerStatsResponse } from "../services/gameApi";
 import { useGameStore } from "../store/gameStore";
 import type { DifficultyLevel } from "../types/difficulty";
+import PlayerBadges from "./PlayerBadges";
 
 interface LeaderboardEntry {
 	address: string;
@@ -38,18 +39,24 @@ const Leaderboard: React.FC<LeaderboardProps> = ({ isOpen, onClose }) => {
 	const [filteredEntries, setFilteredEntries] = useState<LeaderboardEntry[]>([]);
 	const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyLevel | "all">("all");
 	const [isLoading, setIsLoading] = useState(false);
+	const [playerStats, setPlayerStats] = useState<PlayerStatsResponse | null>(null);
 	const { connectedAddress, guestAddress } = useGameStore();
+	const activePlayerAddress = connectedAddress || guestAddress;
 
-	const loadLeaderboard = async () => {
+	const loadLeaderboard = useCallback(async () => {
 		setIsLoading(true);
 		try {
-			const data = await gameApi.getLeaderboard();
+			const [data, stats] = await Promise.all([
+				gameApi.getLeaderboard(),
+				activePlayerAddress ? gameApi.getPlayerStats(activePlayerAddress) : Promise.resolve(null),
+			]);
 			const formattedEntries: LeaderboardEntry[] = data.map((entry) => ({
 				...entry,
 				address: String(entry.address),
 				difficulty: (["easy", "medium", "hard"][entry.difficulty] || "medium") as DifficultyLevel,
 			}));
 			setEntries(formattedEntries);
+			setPlayerStats(stats);
 		} catch (error) {
 			console.error("Error loading leaderboard:", error);
 			// Fallback to localStorage
@@ -64,13 +71,13 @@ const Leaderboard: React.FC<LeaderboardProps> = ({ isOpen, onClose }) => {
 		} finally {
 			setIsLoading(false);
 		}
-	};
+	}, [activePlayerAddress]);
 
 	useEffect(() => {
 		if (isOpen) {
 			loadLeaderboard();
 		}
-	}, [isOpen]);
+	}, [isOpen, loadLeaderboard]);
 
 	useEffect(() => {
 		if (selectedDifficulty === "all") {
@@ -148,6 +155,17 @@ const Leaderboard: React.FC<LeaderboardProps> = ({ isOpen, onClose }) => {
 						);
 					})}
 				</div>
+
+				{/* Player On-Chain Achievements */}
+				{playerStats && playerStats.gamesPlayed > 0 && (
+					<div className="mb-4">
+						<PlayerBadges
+							achievementsMask={playerStats.achievementsMask}
+							gamesPlayed={playerStats.gamesPlayed}
+							bestScore={playerStats.bestScore}
+						/>
+					</div>
+				)}
 
 				{/* Notice */}
 				{selectedDifficulty === "all" && (

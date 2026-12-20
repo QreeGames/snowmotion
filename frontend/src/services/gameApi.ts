@@ -24,6 +24,26 @@ export interface LeaderboardEntry {
 	timestamp: number;
 }
 
+export interface PlayerStatsResponse {
+	address: string;
+	source: "soroban" | "database";
+	gamesPlayed: number;
+	totalScore: number;
+	bestScore: number;
+	bestEasy: number;
+	bestMedium: number;
+	bestHard: number;
+	lastPlayed: number;
+	achievementsMask: number;
+}
+
+export interface ContractConfigResponse {
+	network: "testnet" | "mainnet";
+	networkPassphrase: string;
+	rpcUrl: string;
+	contractId: string;
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 export const gameApi = {
@@ -66,5 +86,27 @@ export const gameApi = {
 			throw new Error("Failed to fetch leaderboard");
 		}
 		return response.json();
+	},
+
+	async getPlayerStats(address: string): Promise<PlayerStatsResponse | null> {
+		try {
+			const response = await fetch(
+				`${API_BASE_URL}/api/player/${encodeURIComponent(address)}`
+			);
+			if (!response.ok) return null;
+			return response.json();
+		} catch {
+			return null;
+		}
+	},
+
+	async getContractConfig(): Promise<ContractConfigResponse | null> {
+		try {
+			const response = await fetch(`${API_BASE_URL}/api/config`);
+			if (!response.ok) return null;
+			return response.json();
+		} catch {
+			return null;
+		}
 	},
 };
