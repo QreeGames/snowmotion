@@ -8,7 +8,7 @@
     "dev": "nodemon server.js",
     "db:push": "prisma db push",
     "db:setup": "prisma generate && prisma db push",
-    "test": "node --check server.js",
+    "test": "node --test test/*.test.js",
     "postinstall": "prisma generate"
   },
   "dependencies": {
