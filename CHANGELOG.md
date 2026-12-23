@@ -5,6 +5,14 @@ This project adheres to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+### Added
+- **Blue Stellar SDK Integration (`@blue-stellar/core`, `@blue-stellar/react`, `@blue-stellar/ui`, `@blue-stellar/passkey`):**
+  - Integrated `BlueProvider`, `PasskeyConnector`, and `StellarWalletsKitAdapter` in `BlueStellarProvider` with a custom Neo-Brutalist `BlueConnectTheme`.
+  - Replaced legacy manual wallet modal with `@blue-stellar/ui` `BlueConnectButton`, `BlueConnectModal`, and `BlueAccountModal`.
+  - Added sponsored WebAuthn Passkey Smart Account deployment endpoint (`GET/POST /api/deploy-account`) in the backend relayer.
+  - Extended Stellar StrKey validation across frontend and backend to support both classic Ed25519 keys (`G...`) and Soroban Passkey Smart Account addresses (`C...`).
+  - Expanded test suite to 47 automated tests (14 Rust, 14 Backend, 19 Frontend).
+
 ## [1.1.0] - 2026-12-20
 
 ### Added

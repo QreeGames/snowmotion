@@ -30,8 +30,9 @@
   - Replay attack prevention via 32-byte SHA-256 `game_hash`, storage TTL extension (`extend_ttl`), strongly-typed `#[contractevent]` emissions, admin rotation, and emergency pause.
 - **Gasless Relayer & Anti-Cheat (`backend/`):**
   - Modular Express API (`routes/`, `middleware/`, `validators/`, `services/`) with strict Stellar Ed25519 StrKey validation, pacing/duration anti-cheat bounds, per-IP rate limiting, and Prisma SQLite/Turso storage.
-- **Multi-Wallet & Frictionless Guest Play (`frontend/`):**
-  - Connect **Freighter**, **Albedo** (`@albedo-link/intent`), or **xBull**, or play immediately in Guest Mode with an auto-generated Stellar Ed25519 identity.
+- **Multi-Wallet, Passkeys & Guest Play (`frontend/` + `@blue-stellar/*`):**
+  - Powered by the open-source **[Blue Stellar SDK](https://github.com/blue-stellar)** (`@blue-stellar/core`, `@blue-stellar/react`, `@blue-stellar/ui`, `@blue-stellar/passkey`).
+  - Sign in with **WebAuthn Passkey Smart Accounts** (FaceID / TouchID secp256r1 Soroban `C...` accounts deployed gaslessly via `POST /api/deploy-account`), connect **Freighter / Albedo / xBull / LOBSTR** via `@creit.tech/stellar-wallets-kit`, or play immediately in Guest Mode.
   - 4 playable champions (`Frosty Snowman`, `Cyber Bot-3000`, `Yeti the Savage`, `Ginger Defender`), Neo-Brutalist UI, session persistence, and a zero-dependency Web Audio synthesizer.
 
 ---
@@ -40,8 +41,8 @@
 
 ```mermaid
 flowchart LR
-    A["Frontend (React 19 + Zustand)"] -->|"POST /api/start-game & /submit-score"| B["Backend Relayer (Express + Prisma)"]
-    A -->|"Freighter / Albedo / xBull"| W["Stellar Wallets"]
+    A["Frontend (React 19 + @blue-stellar/ui + Zustand)"] -->|"POST /api/start-game, /submit-score & /deploy-account"| B["Backend Relayer (Express + Prisma + @blue-stellar/passkey)"]
+    A -->|"Passkey Smart Accounts & Stellar Wallets Kit"| W["@blue-stellar/core + passkey"]
     B -->|"Anti-Cheat & StrKey Check"| DB["SQLite / Turso DB"]
     B -->|"Soroban RPC submit_score"| C["Soroban Contract (Stellar Testnet)"]
     C -->|"Typed #[contractevent] + TTL Storage"| L["Leaderboards, Profiles & Badges"]
@@ -90,8 +91,8 @@ cargo build --target wasm32v1-none --release --manifest-path contracts/contracts
 
 Every PR targeting `dev` or `master` runs our automated CI matrix:
 - **Contracts (14 Rust tests):** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `wasm32v1-none` release build.
-- **Backend (11 Node tests):** `node:test` unit + live HTTP integration tests covering StrKey validation, rate limits, anti-cheat bounds, replay guards, and player stats.
-- **Frontend (14 Vitest tests):** ESLint, TypeScript check (`tsc -b`), Vitest unit tests (gameplay store, smart spawn, StrKey CRC16 checksum, achievements), and Vite production build.
+- **Backend (14 Node tests):** `node:test` unit + live HTTP integration tests covering StrKey `G...`/`C...` validation, Passkey smart-account deployment guards, rate limits, anti-cheat bounds, replay guards, and player stats.
+- **Frontend (19 Vitest tests):** ESLint, TypeScript check (`tsc -b`), Vitest unit tests (gameplay store, smart spawn, `G...`/`C...` StrKey CRC16 checksum, `@blue-stellar` client config, achievements), and Vite production build.
 
 ---
 

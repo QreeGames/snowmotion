@@ -6,15 +6,15 @@ SnowMotion combines a 60 FPS browser arcade engine with gasless **Stellar / Soro
 
 ```mermaid
 flowchart LR
-    subgraph Client["Frontend (React 19 + Vite + Zustand)"]
+    subgraph Client["Frontend (React 19 + Vite + Zustand + @blue-stellar/react & ui)"]
         UI["Game Loop & UI"]
-        Wallets["Stellar Wallets (Freighter / Albedo / xBull / Guest)"]
+        Wallets["@blue-stellar/core + passkey (FaceID/TouchID Smart Accounts & Stellar Wallets Kit)"]
         Audio["Web Audio Synth"]
     end
 
-    subgraph Relayer["Backend Relayer (Express + Prisma)"]
-        Routes["API Routes (/api/*)"]
-        Validator["StrKey & Anti-Cheat Validator"]
+    subgraph Relayer["Backend Relayer (Express + Prisma + @blue-stellar/passkey)"]
+        Routes["API Routes (/api/* + /api/deploy-account)"]
+        Validator["StrKey (G... / C...) & Anti-Cheat Validator"]
         RateLimit["Per-IP Rate Limiter"]
         DB["SQLite / Turso (Prisma LibSQL)"]
         SDK["@stellar/stellar-sdk Soroban RPC"]
@@ -87,6 +87,7 @@ backend/
 ├── server.js                  # Express bootstrap & lifecycle
 ├── routes/
 │   ├── gameRoutes.js          # /start-game, /submit-score, /leaderboard, /player/:address, /config
+│   ├── passkeyRoutes.js       # /deploy-account (sponsored @blue-stellar/passkey smart-account deployment)
 │   └── healthRoutes.js        # /health
 ├── middleware/
 │   └── rateLimit.js           # Per-IP sliding window limiter with stale-key pruning
