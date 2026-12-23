@@ -43,6 +43,7 @@ interface XBullWindow {
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const ED25519_PUBLIC_KEY_VERSION = 6 << 3; // 48 (0x30) -> 'G'
+const CONTRACT_ID_VERSION = 2 << 3; // 16 (0x10) -> 'C'
 
 function crc16XModem(bytes: Uint8Array): number {
 	let crc = 0x0000;
@@ -96,6 +97,30 @@ export function isValidStellarPublicKey(address: string): boolean {
 	const expectedChecksum = crc16XModem(payload);
 	const actualChecksum = decoded[33] | (decoded[34] << 8);
 	return expectedChecksum === actualChecksum;
+}
+
+/**
+ * Validates a Soroban contract / Passkey Smart Account address (C...) including CRC16-XModem checksum.
+ */
+export function isValidStellarContractId(address: string): boolean {
+	if (typeof address !== "string" || !/^C[A-Z2-7]{55}$/.test(address)) {
+		return false;
+	}
+	const decoded = decodeBase32(address);
+	if (!decoded || decoded[0] !== CONTRACT_ID_VERSION) {
+		return false;
+	}
+	const payload = decoded.subarray(0, 33);
+	const expectedChecksum = crc16XModem(payload);
+	const actualChecksum = decoded[33] | (decoded[34] << 8);
+	return expectedChecksum === actualChecksum;
+}
+
+/**
+ * Validates either a classic Stellar Ed25519 public key (G...) or a Soroban smart-account contract ID (C...).
+ */
+export function isValidStellarAddress(address: string): boolean {
+	return isValidStellarPublicKey(address) || isValidStellarContractId(address);
 }
 
 export const MOBILE_STELLAR_WALLETS: MobileStellarWallet[] = [

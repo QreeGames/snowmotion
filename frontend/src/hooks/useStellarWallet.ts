@@ -1,65 +1,86 @@
-import { useState, useCallback } from "react";
+import { useCallback } from "react";
+import { useAccount, useDisconnect } from "@blue-stellar/react";
 import { useGameStore } from "../store/gameStore";
 import { gameApi } from "../services/gameApi";
-
-const STORAGE_KEY_ADDR = "snowmotion_stellar_address";
-const STORAGE_KEY_WALLET = "snowmotion_stellar_wallet";
+import {
+	STELLAR_NETWORK,
+	STELLAR_NETWORK_PASSPHRASE,
+} from "../config/blueConfig";
 
 export const useStellarWallet = () => {
+	const blueAccount = useAccount();
+	const { disconnectAsync: disconnectBlue } = useDisconnect();
+
 	const {
 		connectedAddress,
 		connectedWalletName,
+		connectedAccountType,
+		guestAddress,
 		isWalletModalOpen,
 		openWalletModal,
 		closeWalletModal,
 		setConnectedAddress,
 		setConnectedWalletName,
+		setConnectedAccountType,
 	} = useGameStore();
 
-	const [address, setAddress] = useState<string | null>(() => {
-		try {
-			return typeof window !== "undefined"
-				? localStorage.getItem(STORAGE_KEY_ADDR)
-				: null;
-		} catch {
-			return null;
-		}
-	});
-
-	const [walletName, setWalletName] = useState<string | null>(() => {
-		try {
-			return typeof window !== "undefined"
-				? localStorage.getItem(STORAGE_KEY_WALLET)
-				: null;
-		} catch {
-			return null;
-		}
-	});
-
 	const handleConnected = useCallback(
-		(newAddress: string, newWalletName: string) => {
-			setAddress(newAddress);
-			setWalletName(newWalletName);
+		(
+			newAddress: string,
+			newWalletName: string,
+			accountType: "classic" | "smart-passkey" | "custom" = "classic"
+		) => {
 			setConnectedAddress(newAddress);
 			setConnectedWalletName(newWalletName);
+			setConnectedAccountType(accountType);
 		},
-		[setConnectedAddress, setConnectedWalletName]
+		[setConnectedAddress, setConnectedWalletName, setConnectedAccountType]
 	);
 
-	const disconnect = useCallback(() => {
-		setAddress(null);
-		setWalletName(null);
-		setConnectedAddress(null);
-		setConnectedWalletName(null);
-	}, [setConnectedAddress, setConnectedWalletName]);
+	const disconnect = useCallback(async () => {
+		try {
+			if (blueAccount.isConnected) {
+				await disconnectBlue();
+			}
+		} catch (err) {
+			console.warn("Error disconnecting Blue wallet:", err);
+		} finally {
+			setConnectedAddress(null);
+			setConnectedWalletName(null);
+			setConnectedAccountType(null);
+		}
+	}, [
+		blueAccount.isConnected,
+		disconnectBlue,
+		setConnectedAddress,
+		setConnectedWalletName,
+		setConnectedAccountType,
+	]);
 
-	const currentAddress = connectedAddress || address;
-	const guestAddress = useGameStore((s) => s.guestAddress);
+	const currentAddress =
+		(blueAccount.isConnected && blueAccount.address) || connectedAddress;
+	const currentAccountType =
+		(blueAccount.isConnected && blueAccount.accountType) ||
+		connectedAccountType;
 	const effectiveAddress = currentAddress || guestAddress;
 
+	const resolvedWalletName = currentAddress
+		? currentAccountType === "smart-passkey"
+			? "Passkey"
+			: blueAccount.connector?.name || connectedWalletName || "Stellar Wallet"
+		: "Guest Arcade";
+
 	const submitScore = useCallback(
-		async (score: number, difficulty: number, gameHash: string, playerOverride?: string): Promise<string> => {
-			const player = playerOverride || currentAddress || useGameStore.getState().guestAddress;
+		async (
+			score: number,
+			difficulty: number,
+			gameHash: string,
+			playerOverride?: string
+		): Promise<string> => {
+			const player =
+				playerOverride ||
+				currentAddress ||
+				useGameStore.getState().guestAddress;
 			if (!player) {
 				throw new Error("No player identity available");
 			}
@@ -80,9 +101,14 @@ export const useStellarWallet = () => {
 		address: effectiveAddress,
 		connectedAddress: currentAddress,
 		guestAddress,
+		accountType: currentAccountType,
+		isPasskey: currentAccountType === "smart-passkey",
 		isConnected: Boolean(currentAddress),
 		isGuest: !currentAddress && Boolean(guestAddress),
-		walletName: currentAddress ? (connectedWalletName || walletName) : "Guest Arcade",
+		walletName: resolvedWalletName,
+		network: blueAccount.network || STELLAR_NETWORK,
+		networkPassphrase:
+			blueAccount.networkPassphrase || STELLAR_NETWORK_PASSPHRASE,
 		isModalOpen: isWalletModalOpen,
 		openModal: openWalletModal,
 		closeModal: closeWalletModal,
