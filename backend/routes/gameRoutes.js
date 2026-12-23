@@ -6,6 +6,7 @@ const {
 	getOnChainLeaderboard,
 	getPlayerStatsOnChain,
 	getNetworkConfig,
+	getPasskeyConfig,
 	generateGuestAddress,
 	isValidStellarAddress,
 } = require("../services/stellar");
@@ -221,14 +222,16 @@ router.get("/player/:address", async (req, res) => {
 	}
 });
 
-// Expose public Stellar network & contract configuration
+// Expose public Stellar network, contract & @blue-stellar/passkey configuration
 router.get("/config", (_req, res) => {
 	const { network, networkPassphrase, rpcUrl, contractId } = getNetworkConfig();
+	const passkey = getPasskeyConfig();
 	res.json({
 		network,
 		networkPassphrase,
 		rpcUrl,
 		contractId,
+		passkey,
 	});
 });
 

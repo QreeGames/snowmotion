@@ -4,6 +4,7 @@ require("dotenv").config();
 
 const gameRoutes = require("./routes/gameRoutes");
 const healthRoutes = require("./routes/healthRoutes");
+const passkeyRoutes = require("./routes/passkeyRoutes");
 const { getRelayerAddress, getNetworkConfig } = require("./services/stellar");
 
 const app = express();
@@ -23,6 +24,7 @@ app.use(express.json({ limit: "64kb" }));
 
 app.use("/api", healthRoutes);
 app.use("/api", gameRoutes);
+app.use("/api", passkeyRoutes);
 
 if (require.main === module) {
 	app.listen(PORT, () => {

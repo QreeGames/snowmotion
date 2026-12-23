@@ -14,6 +14,10 @@ const {
 const DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
 const DEFAULT_CONTRACT_ID =
 	"CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW";
+const DEFAULT_PASSKEY_WASM_HASH =
+	"dbd369b5e51d478b92952dc7e47a4735bf458de1746dc2bed3cbd1f89c4eba84";
+const DEFAULT_PASSKEY_DEPLOYER =
+	"GCAXJR53Y636OU6IFQVHLDC2HEBCOIY2LHN4PUJ4ECMSLB2GHXBDOCLT";
 
 function getNetworkConfig() {
 	const network =
@@ -28,6 +32,24 @@ function getNetworkConfig() {
 		networkPassphrase,
 		rpcUrl,
 		contractId,
+	};
+}
+
+function getPasskeyConfig() {
+	const wasmHash = (
+		process.env.PASSKEY_WASM_HASH || DEFAULT_PASSKEY_WASM_HASH
+	).trim();
+	const relayerAddress = getRelayerAddress();
+	const deployerAddress = (
+		process.env.PASSKEY_DEPLOYER_ADDRESS ||
+		relayerAddress ||
+		DEFAULT_PASSKEY_DEPLOYER
+	).trim();
+
+	return {
+		wasmHash,
+		deployerAddress,
+		ready: Boolean(relayerAddress && relayerAddress === deployerAddress),
 	};
 }
 
@@ -60,7 +82,9 @@ function generateGuestAddress() {
 function isValidStellarAddress(addr) {
 	if (typeof addr !== "string") return false;
 	try {
-		return StrKey.isValidEd25519PublicKey(addr);
+		return (
+			StrKey.isValidEd25519PublicKey(addr) || StrKey.isValidContract(addr)
+		);
 	} catch {
 		return false;
 	}
@@ -242,6 +266,8 @@ module.exports = {
 	getOnChainLeaderboard,
 	getPlayerStatsOnChain,
 	getNetworkConfig,
+	getPasskeyConfig,
+	getKeypair,
 	isValidStellarAddress,
 	getRelayerAddress,
 	generateGuestAddress,

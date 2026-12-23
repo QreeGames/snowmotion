@@ -13,10 +13,18 @@ const {
 const validStellarAddr = Keypair.random().publicKey();
 const validHash = "a".repeat(64);
 
-test("isValidStellarAddress accepts valid Ed25519 StrKeys and rejects EVM/invalid addresses", () => {
+test("isValidStellarAddress accepts G... public keys and C... smart accounts, rejects EVM/invalid addresses", () => {
 	assert.equal(isValidStellarAddress(validStellarAddr), true);
+	// Valid Soroban C... smart account / contract address
+	assert.equal(
+		isValidStellarAddress(
+			"CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW"
+		),
+		true
+	);
 	assert.equal(isValidStellarAddress("0x742d35Cc6634C0532925a3b844Bc454e4438f44e"), false);
 	assert.equal(isValidStellarAddress("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"), false);
+	assert.equal(isValidStellarAddress("CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"), false);
 	assert.equal(isValidStellarAddress("guest"), false);
 	assert.equal(isValidStellarAddress(""), false);
 	assert.equal(isValidStellarAddress(null), false);
