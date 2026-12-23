@@ -35,6 +35,7 @@ interface GameStore extends GameState {
 	playerNonce: number;
 	connectedAddress: string | null;
 	connectedWalletName: string | null;
+	connectedAccountType: "classic" | "smart-passkey" | "custom" | null;
 	guestAddress: string | null;
 	isWalletModalOpen: boolean;
 
@@ -42,6 +43,7 @@ interface GameStore extends GameState {
 	openWalletModal: () => void;
 	closeWalletModal: () => void;
 	setConnectedWalletName: (name: string | null) => void;
+	setConnectedAccountType: (type: "classic" | "smart-passkey" | "custom" | null) => void;
 	setSelectedCharacter: (characterId: CharacterId) => void;
 	spawnItem: (item: FallingItem) => void;
 	removeItem: (id: string) => void;
@@ -113,6 +115,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
 		typeof window !== "undefined"
 			? localStorage.getItem("snowmotion_stellar_wallet")
 			: null,
+	connectedAccountType:
+		typeof window !== "undefined"
+			? ((localStorage.getItem("snowmotion_account_type") as
+					| "classic"
+					| "smart-passkey"
+					| "custom"
+					| null) ?? null)
+			: null,
 	guestAddress:
 		typeof window !== "undefined"
 			? localStorage.getItem("snowmotion_guest_address")
@@ -133,6 +143,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
 		if (typeof window !== "undefined") {
 			if (name) localStorage.setItem("snowmotion_stellar_wallet", name);
 			else localStorage.removeItem("snowmotion_stellar_wallet");
+		}
+	},
+	setConnectedAccountType: (accountType: "classic" | "smart-passkey" | "custom" | null) => {
+		set({ connectedAccountType: accountType });
+		if (typeof window !== "undefined") {
+			if (accountType) localStorage.setItem("snowmotion_account_type", accountType);
+			else localStorage.removeItem("snowmotion_account_type");
 		}
 	},
 
