@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { isValidStellarPublicKey } from "../stellarWallets";
+import {
+	isValidStellarPublicKey,
+	isValidStellarContractId,
+	isValidStellarAddress,
+} from "../stellarWallets";
 import { ACHIEVEMENTS, decodeAchievements } from "../achievements";
 
 describe("isValidStellarPublicKey", () => {
@@ -35,6 +39,33 @@ describe("isValidStellarPublicKey", () => {
 		).toBe(false);
 		expect(isValidStellarPublicKey("")).toBe(false);
 		expect(isValidStellarPublicKey("guest")).toBe(false);
+	});
+});
+
+describe("isValidStellarContractId & isValidStellarAddress", () => {
+	const validContractId =
+		"CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW";
+	const validPublicKey =
+		"GCAXJR53Y636OU6IFQVHLDC2HEBCOIY2LHN4PUJ4ECMSLB2GHXBDOCLT";
+
+	it("validates Soroban C... smart-account contract IDs including CRC16 checksum", () => {
+		expect(isValidStellarContractId(validContractId)).toBe(true);
+		// Corrupted last char breaks CRC16 checksum
+		expect(
+			isValidStellarContractId(
+				"CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJX"
+			)
+		).toBe(false);
+		expect(isValidStellarContractId(validPublicKey)).toBe(false);
+	});
+
+	it("isValidStellarAddress accepts both classic G... and passkey C... addresses", () => {
+		expect(isValidStellarAddress(validPublicKey)).toBe(true);
+		expect(isValidStellarAddress(validContractId)).toBe(true);
+		expect(
+			isValidStellarAddress("0x742d35Cc6634C0532925a3b844Bc454e4438f44e")
+		).toBe(false);
+		expect(isValidStellarAddress("invalid")).toBe(false);
 	});
 });
 
