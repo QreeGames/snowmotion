@@ -98,3 +98,11 @@ button {
 .animate-shake {
 	animation: shake 0.3s cubic-bezier(.36, .07, .19, .97) both;
 }
+
+/* Harmonize @blue-stellar/ui modals with SnowMotion Neo-Brutalist layering */
+.blue-modal-backdrop {
+	z-index: 60 !important;
+}
+.blue-modal-content {
+	font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}

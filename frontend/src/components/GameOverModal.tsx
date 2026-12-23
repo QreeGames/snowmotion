@@ -29,7 +29,7 @@ const GameOverModal: React.FC<GameOverModalProps> = ({
 	const [isSubmitted, setIsSubmitted] = useState(false);
 	const [txHash, setTxHash] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const { submitScore, isConnected, connect, address } = useWeb3();
+	const { submitScore, isConnected, isPasskey, connect, address } = useWeb3();
 
 	const saveScoreLocally = (
 		walletAddress: string,
@@ -117,16 +117,18 @@ const GameOverModal: React.FC<GameOverModalProps> = ({
 					</div>
 				</div>
 
-				{/* Wallet / Guest Status */}
+				{/* Wallet / Passkey / Guest Status */}
 				{isConnected ? (
 					<div className="mb-5 text-xs font-black text-black flex items-center justify-center gap-3 bg-white p-2.5 border-2 border-black">
-						<span>ACCOUNT: {address?.slice(0, 6)}...{address?.slice(-4)}</span>
+						<span>
+							{isPasskey ? "PASSKEY" : "ACCOUNT"}: {address?.slice(0, 6)}...{address?.slice(-4)}
+						</span>
 						<button
 							type="button"
 							onClick={connect}
 							className="underline text-blue-700 font-black uppercase cursor-pointer"
 						>
-							Change
+							Manage
 						</button>
 					</div>
 				) : (

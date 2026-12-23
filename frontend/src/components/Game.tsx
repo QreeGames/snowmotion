@@ -35,6 +35,7 @@ const Game: React.FC<GameProps> = ({ onExitToHome }) => {
 		powerupMessage,
 		lifeLossEffect,
 		connectedAddress,
+		connectedAccountType,
 		isWalletModalOpen,
 		openWalletModal,
 		closeWalletModal,
@@ -345,7 +346,7 @@ const Game: React.FC<GameProps> = ({ onExitToHome }) => {
 					>
 						<span>
 							{connectedAddress
-								? `WALLET: ${connectedAddress.slice(0, 4)}...${connectedAddress.slice(-4)}`
+								? `${connectedAccountType === "smart-passkey" ? "PASSKEY" : "WALLET"}: ${connectedAddress.slice(0, 4)}...${connectedAddress.slice(-4)}`
 								: "CONNECT"}
 						</span>
 					</button>

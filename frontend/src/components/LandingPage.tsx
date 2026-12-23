@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BlueConnectButton } from "@blue-stellar/ui";
 import { CHARACTERS, type CharacterId } from "../types/character";
 import Item3D from "./Item3D";
 import type { ItemType } from "../types/game";
@@ -6,6 +7,7 @@ import Leaderboard from "./Leaderboard";
 import StellarWalletModal from "./StellarWalletModal";
 import { useGameStore } from "../store/gameStore";
 import { sound } from "../utils/soundEffects";
+import { SNOWMOTION_BLUE_THEME } from "../config/blueConfig";
 
 interface LandingPageProps {
 	onPlay: () => void;
@@ -14,10 +16,9 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 	const {
 		connectedAddress,
-		connectedWalletName,
+		connectedAccountType,
 		guestAddress,
 		isWalletModalOpen,
-		openWalletModal,
 		closeWalletModal,
 		setConnectedAddress,
 		setConnectedWalletName,
@@ -110,15 +111,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 							LEADERBOARD
 						</button>
 
-						<button
-							type="button"
-							onClick={openWalletModal}
-							className="hidden sm:inline-block bg-[#FFE600] hover:bg-[#fff04d] text-black border-2 border-black px-3.5 py-2 font-black text-xs uppercase shadow-[2px_2px_0px_#000] cursor-pointer active:translate-x-0.5 active:translate-y-0.5"
-						>
-							{connectedAddress
-								? `${connectedWalletName ? `${connectedWalletName}: ` : ""}${connectedAddress.slice(0, 4)}...${connectedAddress.slice(-4)}`
-								: "CONNECT WALLET"}
-						</button>
+						<div className="hidden sm:inline-flex">
+							<BlueConnectButton
+								label="CONNECT WALLET"
+								modalTitle="Connect to SnowMotion"
+								theme={SNOWMOTION_BLUE_THEME}
+								style={{
+									padding: "8px 14px",
+									fontSize: "12px",
+									boxShadow: "2px 2px 0px #000000",
+									borderWidth: "2px",
+								}}
+							/>
+						</div>
 
 						<button
 							type="button"
@@ -195,7 +200,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 							<div className="text-xs font-black text-gray-700 uppercase flex items-center gap-2 pt-1">
 								<span className="w-2.5 h-2.5 bg-[#00FF66] border border-black inline-block" />
 								<span>
-									{connectedAddress ? "Wallet Connected" : "Guest Mode Ready"}: {activeAddress.slice(0, 6)}...{activeAddress.slice(-4)}
+									{connectedAddress
+										? connectedAccountType === "smart-passkey"
+											? "Passkey Smart Account"
+											: "Wallet Connected"
+										: "Guest Mode Ready"}
+									: {activeAddress.slice(0, 6)}...{activeAddress.slice(-4)}
 								</span>
 							</div>
 						)}
@@ -557,6 +567,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 									</div>
 									<div className="text-[11px] font-bold text-gray-700 mt-0.5">
 										Every session generates a unique 32-byte cryptographic salt. Scores must mathematically adhere to physical assembly time bounds.
+									</div>
+								</div>
+
+								<div className="p-3.5 bg-white border-2 border-black shadow-[3px_3px_0px_#000]">
+									<div className="font-black text-xs uppercase text-black">
+										🔐 Passkeys &amp; Wallets via Blue Stellar SDK
+									</div>
+									<div className="text-[11px] font-bold text-gray-700 mt-0.5">
+										Sign in with FaceID/TouchID Soroban Smart Accounts (<code>@blue-stellar/passkey</code>) or Freighter, Albedo, xBull &amp; LOBSTR via{" "}
+										<a
+											href="https://blue.izuaba.xyz/"
+											target="_blank"
+											rel="noopener noreferrer"
+											className="underline text-black hover:text-[#FF007A]"
+										>
+											blue-stellar
+										</a>
+										.
 									</div>
 								</div>
 
