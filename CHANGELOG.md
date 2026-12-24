@@ -5,6 +5,19 @@ This project adheres to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+### Added
+- Structured JSON API discovery index on `GET /` and `GET /api` with live endpoints, network, contract ID, and repository metadata.
+- Reactive `WalletBalanceChip` powered by `@blue-stellar/react` (`useBalance`) supporting both classic `G...` accounts and `C...` Passkey Smart Accounts, plus one-click Testnet Friendbot funding for unfunded accounts.
+- Per-difficulty personal best badges (`BEST: X`) and live wallet balance inside `DifficultySelector`.
+- Verified score proof actions (`COPY SCORE PROOF` and `SHARE ON X`) on `GameOverModal` with Stellar Expert transaction links and unit-tested share URL builders.
+
+### Fixed
+- Replaced hardcoded `"STELLAR MAINNET"` badge in `DifficultySelector` with dynamic network detection from `STELLAR_NETWORK`.
+- Fixed `DifficultySelector` wallet disconnect handler to also clear `@blue-stellar/react` provider state.
+
+### Changed
+- Upgraded GitHub Actions workflow (`actions/checkout@v7` and `actions/setup-node@v7`) to run natively on Node 24 with zero deprecation warnings.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added
