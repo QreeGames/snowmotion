@@ -159,3 +159,15 @@ test("GET /api/player/:address rejects invalid non-Stellar addresses", async () 
 	);
 	assert.equal(res.status, 400);
 });
+
+test("GET /api/stats returns global season, contractId, and recorded game counts", async () => {
+	const res = await fetch(`${baseUrl}/api/stats`);
+	assert.equal(res.status, 200);
+	const body = await res.json();
+	assert.equal(body.network, "testnet");
+	assert.ok(body.contractId);
+	assert.equal(body.currentSeason, 1);
+	assert.equal(body.isPaused, false);
+	assert.ok(body.totalGames >= 1);
+	assert.ok(body.topScore >= 30);
+});

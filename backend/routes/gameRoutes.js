@@ -5,6 +5,7 @@ const {
 	submitScoreOnChain,
 	getOnChainLeaderboard,
 	getPlayerStatsOnChain,
+	getGlobalStatsOnChain,
 	getNetworkConfig,
 	getPasskeyConfig,
 	generateGuestAddress,
@@ -219,6 +220,63 @@ router.get("/player/:address", async (req, res) => {
 	} catch (error) {
 		console.error("Error fetching player stats:", error);
 		res.status(500).json({ error: "Failed to fetch player stats" });
+	}
+});
+
+let cachedStats = null;
+let cachedStatsAt = 0;
+const STATS_CACHE_TTL_MS = 15_000;
+
+// Live global stats (Soroban contract first with 15s cache, Prisma fallback)
+router.get("/stats", async (_req, res) => {
+	try {
+		const now = Date.now();
+		if (cachedStats && now - cachedStatsAt < STATS_CACHE_TTL_MS) {
+			return res.json(cachedStats);
+		}
+
+		const { network, contractId } = getNetworkConfig();
+		const onChain = await getGlobalStatsOnChain();
+
+		if (onChain) {
+			const payload = {
+				source: "soroban",
+				network,
+				contractId,
+				...onChain,
+				updatedAt: now,
+			};
+			cachedStats = payload;
+			cachedStatsAt = now;
+			return res.json(payload);
+		}
+
+		const [totalGames, topEntry] = await Promise.all([
+			prisma.gameSession.count({
+				where: { isUsed: true, score: { not: null } },
+			}),
+			prisma.gameSession.findFirst({
+				where: { isUsed: true, score: { not: null } },
+				orderBy: { score: "desc" },
+				select: { score: true },
+			}),
+		]);
+
+		const fallbackPayload = {
+			source: "database",
+			network,
+			contractId,
+			totalGames,
+			currentSeason: 1,
+			isPaused: false,
+			topScore: topEntry?.score || 0,
+			leaderboardCount: Math.min(totalGames, 50),
+			updatedAt: now,
+		};
+		res.json(fallbackPayload);
+	} catch (error) {
+		console.error("Error fetching global stats:", error);
+		res.status(500).json({ error: "Failed to fetch global stats" });
 	}
 });
 

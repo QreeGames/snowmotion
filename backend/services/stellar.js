@@ -261,10 +261,49 @@ async function getPlayerStatsOnChain(player) {
 	return null;
 }
 
+/**
+ * Fetch global on-chain telemetry (current season, total verified games, pause flag, top score).
+ */
+async function getGlobalStatsOnChain() {
+	try {
+		const [totalGamesRaw, currentSeasonRaw, isPausedRaw, leaderboard] =
+			await Promise.all([
+				simulateReadOnly("get_total_games"),
+				simulateReadOnly("get_current_season"),
+				simulateReadOnly("is_paused"),
+				getOnChainLeaderboard(),
+			]);
+
+		if (totalGamesRaw === null && currentSeasonRaw === null) {
+			return null;
+		}
+
+		const topScore =
+			Array.isArray(leaderboard) && leaderboard.length > 0
+				? Number(leaderboard[0].score || 0)
+				: 0;
+
+		return {
+			totalGames: Number(totalGamesRaw || 0),
+			currentSeason: Number(currentSeasonRaw || 1),
+			isPaused: Boolean(isPausedRaw),
+			topScore,
+			leaderboardCount: Array.isArray(leaderboard) ? leaderboard.length : 0,
+		};
+	} catch (err) {
+		console.warn(
+			"Could not fetch global stats directly via Soroban RPC:",
+			err.message
+		);
+		return null;
+	}
+}
+
 module.exports = {
 	submitScoreOnChain,
 	getOnChainLeaderboard,
 	getPlayerStatsOnChain,
+	getGlobalStatsOnChain,
 	getNetworkConfig,
 	getPasskeyConfig,
 	getKeypair,
