@@ -1,7 +1,12 @@
 import React, { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useGameStore } from "../store/gameStore";
+import { useStellarWallet } from "../hooks/useStellarWallet";
+import { gameApi } from "../services/gameApi";
+import { STELLAR_NETWORK } from "../config/blueConfig";
 import { DIFFICULTY_CONFIGS, type DifficultyLevel } from "../types/difficulty";
 import CharacterSelector from "./CharacterSelector";
+import WalletBalanceChip from "./WalletBalanceChip";
 import { sound } from "../utils/soundEffects";
 
 interface DifficultySelectorProps {
@@ -22,24 +27,39 @@ const DifficultySelector: React.FC<DifficultySelectorProps> = ({
 		setDifficulty,
 		selectedCharacter,
 		setSelectedCharacter,
-		connectedAddress,
-		connectedWalletName,
-		guestAddress,
-		openWalletModal,
-		setConnectedAddress,
-		setConnectedWalletName,
 		getSavedGameSummary,
 		restoreGameProgress,
 		clearSavedProgress,
 	} = useGameStore();
 
+	const {
+		connectedAddress,
+		guestAddress,
+		walletName,
+		isPasskey,
+		openModal: openWalletModal,
+		disconnect,
+	} = useStellarWallet();
+
 	const [isMuted, setIsMuted] = useState(sound.getMuted());
 	const activeAddress = connectedAddress || guestAddress;
 	const savedGame = getSavedGameSummary(activeAddress || undefined);
 
+	const { data: playerStats } = useQuery({
+		queryKey: ["snowmotion-player-stats", activeAddress],
+		queryFn: () => (activeAddress ? gameApi.getPlayerStats(activeAddress) : null),
+		enabled: Boolean(activeAddress),
+		staleTime: 30_000,
+	});
+
+	const bestByDifficulty: Record<DifficultyLevel, number> = {
+		easy: playerStats?.bestEasy || 0,
+		medium: playerStats?.bestMedium || 0,
+		hard: playerStats?.bestHard || 0,
+	};
+
 	const handleDisconnect = () => {
-		setConnectedAddress(null);
-		setConnectedWalletName(null);
+		void disconnect();
 	};
 
 	const handleSoundToggle = () => {
@@ -48,14 +68,16 @@ const DifficultySelector: React.FC<DifficultySelectorProps> = ({
 	};
 
 	const handleResume = () => {
-		restoreGameProgress(connectedAddress || undefined);
+		restoreGameProgress(activeAddress || undefined);
 	};
 
 	const handleDiscardSaved = () => {
-		clearSavedProgress(connectedAddress || undefined);
+		clearSavedProgress(activeAddress || undefined);
 	};
 
 	const difficultyLevels: DifficultyLevel[] = ["easy", "medium", "hard"];
+	const networkLabel =
+		STELLAR_NETWORK === "mainnet" ? "STELLAR MAINNET" : "STELLAR TESTNET";
 
 	return (
 		<div className="fixed inset-0 flex items-center justify-center bg-black/70 backdrop-blur-xs z-30 p-4 sm:p-6 overflow-y-auto">
@@ -73,7 +95,7 @@ const DifficultySelector: React.FC<DifficultySelectorProps> = ({
 							</button>
 						)}
 						<span className="bg-[#FFE600] border-2 border-black font-black text-xs px-2.5 py-1 uppercase shadow-[2px_2px_0px_#000]">
-							STELLAR MAINNET
+							{networkLabel}
 						</span>
 					</div>
 
@@ -161,12 +183,13 @@ const DifficultySelector: React.FC<DifficultySelectorProps> = ({
 				{/* Difficulty Selection */}
 				<div className="mb-6">
 					<label className="block text-xs font-black uppercase text-black mb-2 tracking-wider">
-						Select Speed & Difficulty
+						Select Speed &amp; Difficulty
 					</label>
 					<div className="grid grid-cols-3 gap-3">
 						{difficultyLevels.map((level) => {
 							const config = DIFFICULTY_CONFIGS[level];
 							const isSelected = difficulty === level;
+							const personalBest = bestByDifficulty[level];
 							const badgeColors: Record<DifficultyLevel, string> = {
 								easy: "bg-[#00FF66]",
 								medium: "bg-[#FFE600]",
@@ -190,13 +213,18 @@ const DifficultySelector: React.FC<DifficultySelectorProps> = ({
 									<div className="text-[10px] font-bold opacity-80 mt-1 uppercase">
 										{level === "easy" ? "Casual" : level === "medium" ? "Standard" : "Hardcore"}
 									</div>
+									{personalBest > 0 && (
+										<div className="mt-1.5 inline-block bg-black text-[#FFE600] text-[9px] font-black px-1.5 py-0.5 uppercase">
+											BEST: {personalBest}
+										</div>
+									)}
 								</button>
 							);
 						})}
 					</div>
 				</div>
 
-				{/* Wallet Status Banner */}
+				{/* Wallet / Passkey Status Banner */}
 				{!connectedAddress ? (
 					<div className="mb-6 p-3.5 bg-[#00F0FF]/15 border-3 border-black shadow-[3px_3px_0px_#000] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 						<div>
@@ -209,7 +237,7 @@ const DifficultySelector: React.FC<DifficultySelectorProps> = ({
 								</span>
 							</div>
 							<p className="text-[10px] font-bold text-gray-700 uppercase mt-1">
-								Play without wallet — scores are verified & recorded on Stellar automatically
+								Play without wallet — scores are verified &amp; recorded on Stellar automatically
 							</p>
 						</div>
 						<button
@@ -221,27 +249,30 @@ const DifficultySelector: React.FC<DifficultySelectorProps> = ({
 						</button>
 					</div>
 				) : (
-					<div className="mb-6 p-3 bg-[#00FF66] border-3 border-black shadow-[3px_3px_0px_#000] flex items-center justify-between text-xs">
-						<span className="font-black text-black uppercase truncate">
-							{connectedWalletName ? `${connectedWalletName.toUpperCase()}: ` : "ACCOUNT: "}
-							{connectedAddress.slice(0, 6)}...{connectedAddress.slice(-4)}
-						</span>
-						<div className="flex items-center gap-3 shrink-0">
-							<button
-								type="button"
-								onClick={openWalletModal}
-								className="text-xs font-black underline uppercase cursor-pointer"
-							>
-								Switch
-							</button>
-							<button
-								type="button"
-								onClick={handleDisconnect}
-								className="text-xs font-black text-red-700 underline uppercase cursor-pointer"
-							>
-								Disconnect
-							</button>
+					<div className="mb-6 p-3 bg-[#00FF66] border-3 border-black shadow-[3px_3px_0px_#000] space-y-2 text-xs">
+						<div className="flex items-center justify-between gap-2">
+							<span className="font-black text-black uppercase truncate">
+								{isPasskey ? "PASSKEY: " : walletName ? `${walletName.toUpperCase()}: ` : "ACCOUNT: "}
+								{connectedAddress.slice(0, 6)}...{connectedAddress.slice(-4)}
+							</span>
+							<div className="flex items-center gap-3 shrink-0">
+								<button
+									type="button"
+									onClick={openWalletModal}
+									className="text-xs font-black underline uppercase cursor-pointer"
+								>
+									Manage
+								</button>
+								<button
+									type="button"
+									onClick={handleDisconnect}
+									className="text-xs font-black text-red-700 underline uppercase cursor-pointer"
+								>
+									Disconnect
+								</button>
+							</div>
 						</div>
+						<WalletBalanceChip address={connectedAddress} />
 					</div>
 				)}
 
