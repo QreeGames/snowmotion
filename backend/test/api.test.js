@@ -53,9 +53,12 @@ test.after(async () => {
 	}
 });
 
-test("GET /api/health returns OK and Stellar network metadata", async () => {
+test("GET /api/health returns OK, security headers, and Stellar network metadata", async () => {
 	const res = await fetch(`${baseUrl}/api/health`);
 	assert.equal(res.status, 200);
+	assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+	assert.equal(res.headers.get("x-frame-options"), "DENY");
+	assert.equal(res.headers.get("x-powered-by"), null);
 	const body = await res.json();
 	assert.equal(body.status, "OK");
 	assert.equal(body.network, "testnet");

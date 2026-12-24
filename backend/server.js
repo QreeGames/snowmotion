@@ -5,10 +5,13 @@ require("dotenv").config();
 const gameRoutes = require("./routes/gameRoutes");
 const healthRoutes = require("./routes/healthRoutes");
 const passkeyRoutes = require("./routes/passkeyRoutes");
+const { securityHeaders } = require("./middleware/securityHeaders");
 const { getRelayerAddress, getNetworkConfig } = require("./services/stellar");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+app.disable("x-powered-by");
+app.use(securityHeaders);
 
 const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
 	.split(",")
