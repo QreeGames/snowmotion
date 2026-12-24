@@ -1,7 +1,14 @@
 import React, { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useWeb3 } from "../hooks/useWeb3";
 import { useGameStore } from "../store/gameStore";
+import { gameApi, type PlayerStatsResponse } from "../services/gameApi";
 import { DIFFICULTY_CONFIGS, type DifficultyLevel } from "../types/difficulty";
+import {
+	getStellarExplorerTxUrl,
+	getStellarExplorerAddressUrl,
+} from "../utils/stellarExplorer";
+import PlayerBadges from "./PlayerBadges";
 
 interface GameOverModalProps {
 	score: number;
@@ -28,8 +35,10 @@ const GameOverModal: React.FC<GameOverModalProps> = ({
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [isSubmitted, setIsSubmitted] = useState(false);
 	const [txHash, setTxHash] = useState<string | null>(null);
+	const [playerStats, setPlayerStats] = useState<PlayerStatsResponse | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const { submitScore, isConnected, isPasskey, connect, address } = useWeb3();
+	const queryClient = useQueryClient();
+	const { submitScore, isConnected, isPasskey, connect, address, network } = useWeb3();
 
 	const saveScoreLocally = (
 		walletAddress: string,
@@ -77,6 +86,17 @@ const GameOverModal: React.FC<GameOverModalProps> = ({
 
 			saveScoreLocally(targetAddress, score, difficulty);
 			setIsSubmitted(true);
+			queryClient.invalidateQueries({ queryKey: ["snowmotion-global-stats"] });
+
+			// Fetch updated on-chain badges & profile summary
+			gameApi
+				.getPlayerStats(targetAddress)
+				.then((stats) => {
+					if (stats) setPlayerStats(stats);
+				})
+				.catch(() => {
+					// non-blocking badge display
+				});
 		} catch (err) {
 			const errorMessage =
 				err instanceof Error ? err.message : "Failed to submit score";
@@ -118,11 +138,17 @@ const GameOverModal: React.FC<GameOverModalProps> = ({
 				</div>
 
 				{/* Wallet / Passkey / Guest Status */}
-				{isConnected ? (
+				{isConnected && address ? (
 					<div className="mb-5 text-xs font-black text-black flex items-center justify-center gap-3 bg-white p-2.5 border-2 border-black">
-						<span>
-							{isPasskey ? "PASSKEY" : "ACCOUNT"}: {address?.slice(0, 6)}...{address?.slice(-4)}
-						</span>
+						<a
+							href={getStellarExplorerAddressUrl(address, network)}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="hover:underline"
+							title="View on Stellar Expert"
+						>
+							{isPasskey ? "PASSKEY" : "ACCOUNT"}: {address.slice(0, 6)}...{address.slice(-4)} ↗
+						</a>
 						<button
 							type="button"
 							onClick={connect}
@@ -166,24 +192,35 @@ const GameOverModal: React.FC<GameOverModalProps> = ({
 						</button>
 					</div>
 				) : (
-					<div className="mb-6 p-4 bg-[#00FF66] border-3 border-black shadow-[4px_4px_0px_#000]">
-						<div className="text-sm font-black text-black uppercase mb-1.5">
-							VERIFIED & RECORDED ON-CHAIN
-						</div>
-						{txHash && /^[a-fA-F0-9]{64}$/.test(txHash) ? (
-							<a
-								href={`https://stellar.expert/explorer/testnet/tx/${txHash}`}
-								target="_blank"
-								rel="noopener noreferrer"
-								className="text-xs font-bold text-black underline break-all block mt-2"
-							>
-								VIEW TRANSACTION ON STELLAR EXPERT ↗
-							</a>
-						) : txHash ? (
-							<div className="text-[11px] font-mono text-black mt-1">
-								REF: {txHash}
+					<div className="mb-6 space-y-3">
+						<div className="p-4 bg-[#00FF66] border-3 border-black shadow-[4px_4px_0px_#000]">
+							<div className="text-sm font-black text-black uppercase mb-1.5">
+								VERIFIED &amp; RECORDED ON-CHAIN
 							</div>
-						) : null}
+							{txHash && /^[a-fA-F0-9]{64}$/.test(txHash) ? (
+								<a
+									href={getStellarExplorerTxUrl(txHash, network)}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="text-xs font-bold text-black underline break-all block mt-2"
+								>
+									VIEW TRANSACTION ON STELLAR EXPERT ↗
+								</a>
+							) : txHash ? (
+								<div className="text-[11px] font-mono text-black mt-1">
+									REF: {txHash}
+								</div>
+							) : null}
+						</div>
+
+						{playerStats && playerStats.achievementsMask > 0 && (
+							<PlayerBadges
+								achievementsMask={playerStats.achievementsMask}
+								gamesPlayed={playerStats.gamesPlayed}
+								bestScore={playerStats.bestScore}
+								showLocked={false}
+							/>
+						)}
 					</div>
 				)}
 
