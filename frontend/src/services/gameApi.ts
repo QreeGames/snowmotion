@@ -44,6 +44,18 @@ export interface ContractConfigResponse {
 	contractId: string;
 }
 
+export interface GlobalStatsResponse {
+	source: "soroban" | "database";
+	network: "testnet" | "mainnet";
+	contractId: string;
+	totalGames: number;
+	currentSeason: number;
+	isPaused: boolean;
+	topScore: number;
+	leaderboardCount: number;
+	updatedAt: number;
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 export const gameApi = {
@@ -103,6 +115,16 @@ export const gameApi = {
 	async getContractConfig(): Promise<ContractConfigResponse | null> {
 		try {
 			const response = await fetch(`${API_BASE_URL}/api/config`);
+			if (!response.ok) return null;
+			return response.json();
+		} catch {
+			return null;
+		}
+	},
+
+	async getGlobalStats(): Promise<GlobalStatsResponse | null> {
+		try {
+			const response = await fetch(`${API_BASE_URL}/api/stats`);
 			if (!response.ok) return null;
 			return response.json();
 		} catch {

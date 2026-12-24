@@ -4,6 +4,7 @@ import { CHARACTERS, type CharacterId } from "../types/character";
 import Item3D from "./Item3D";
 import type { ItemType } from "../types/game";
 import Leaderboard from "./Leaderboard";
+import OnChainStatsBar from "./OnChainStatsBar";
 import StellarWalletModal from "./StellarWalletModal";
 import { useGameStore } from "../store/gameStore";
 import { sound } from "../utils/soundEffects";
@@ -273,6 +274,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 					</div>
 				</div>
 			</section>
+
+			{/* Live On-Chain Telemetry Strip */}
+			<OnChainStatsBar />
 
 			{/* Section: How It Works (3 Concrete Steps) */}
 			<section id="how-it-works" className="py-16 sm:py-24 px-4 sm:px-8 max-w-6xl mx-auto border-b-4 border-black">
