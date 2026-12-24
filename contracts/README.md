@@ -65,4 +65,9 @@ cargo clippy --manifest-path contracts/Cargo.toml --all-targets -- -D warnings
 
 # Compile optimized Soroban WASM binary
 cargo build --target wasm32v1-none --release --manifest-path contracts/contracts/snowmotion_leaderboard/Cargo.toml
+
+# Or use the helper scripts
+bash contracts/scripts/build.sh
+bash contracts/scripts/inspect.sh
+STELLAR_ACCOUNT=snowmotion-relayer bash contracts/scripts/deploy-testnet.sh
 ```
