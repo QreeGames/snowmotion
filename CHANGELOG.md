@@ -5,13 +5,23 @@ This project adheres to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-24
+
 ### Added
 - **Blue Stellar SDK Integration (`@blue-stellar/core`, `@blue-stellar/react`, `@blue-stellar/ui`, `@blue-stellar/passkey`):**
   - Integrated `BlueProvider`, `PasskeyConnector`, and `StellarWalletsKitAdapter` in `BlueStellarProvider` with a custom Neo-Brutalist `BlueConnectTheme`.
   - Replaced legacy manual wallet modal with `@blue-stellar/ui` `BlueConnectButton`, `BlueConnectModal`, and `BlueAccountModal`.
   - Added sponsored WebAuthn Passkey Smart Account deployment endpoint (`GET/POST /api/deploy-account`) in the backend relayer.
   - Extended Stellar StrKey validation across frontend and backend to support both classic Ed25519 keys (`G...`) and Soroban Passkey Smart Account addresses (`C...`).
-  - Expanded test suite to 47 automated tests (14 Rust, 14 Backend, 19 Frontend).
+- **Live Soroban Telemetry & Game Over Enhancements:**
+  - Added `GET /api/stats` reading live `get_total_games`, `get_current_season`, `is_paused`, and top score directly from Soroban RPC (with 15s cache & DB fallback).
+  - Added `OnChainStatsBar` on the landing page displaying active season, verified runs, high score, and live contract explorer link.
+  - Displayed unlocked on-chain achievement badges and network-aware Stellar Expert links (`/account/...` vs `/contract/...`) on `GameOverModal`.
+- **Developer Experience, Security & Performance:**
+  - Added zero-dependency HTTP security headers middleware (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
+  - Optimized Vite production chunk splitting (`stellar-sdk`, `blue-stellar`, `react-vendor`, `tanstack-query`), cutting the main app bundle to ~102 kB (`23.6 kB` gzip).
+  - Added reusable Soroban CLI scripts (`contracts/scripts/build.sh`, `deploy-testnet.sh`, `inspect.sh`).
+  - Expanded test suite to 50 automated tests (14 Rust, 15 Backend, 21 Frontend).
 
 ## [1.1.0] - 2026-12-20
 

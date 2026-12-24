@@ -91,8 +91,8 @@ cargo build --target wasm32v1-none --release --manifest-path contracts/contracts
 
 Every PR targeting `dev` or `master` runs our automated CI matrix:
 - **Contracts (14 Rust tests):** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `wasm32v1-none` release build.
-- **Backend (14 Node tests):** `node:test` unit + live HTTP integration tests covering StrKey `G...`/`C...` validation, Passkey smart-account deployment guards, rate limits, anti-cheat bounds, replay guards, and player stats.
-- **Frontend (19 Vitest tests):** ESLint, TypeScript check (`tsc -b`), Vitest unit tests (gameplay store, smart spawn, `G...`/`C...` StrKey CRC16 checksum, `@blue-stellar` client config, achievements), and Vite production build.
+- **Backend (15 Node tests):** `node:test` unit + live HTTP integration tests covering security headers, live `/api/stats`, StrKey `G...`/`C...` validation, Passkey smart-account deployment guards, rate limits, anti-cheat bounds, replay guards, and player stats.
+- **Frontend (21 Vitest tests):** ESLint, TypeScript check (`tsc -b`), Vitest unit tests (gameplay store, smart spawn, `G...`/`C...` StrKey CRC16 checksum, Stellar Expert routing, `@blue-stellar` client config, achievements), and code-split Vite production build.
 
 ---
 
