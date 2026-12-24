@@ -25,6 +25,10 @@ app.use(
 );
 app.use(express.json({ limit: "64kb" }));
 
+app.get("/", (_req, res) => {
+	res.json(healthRoutes.buildServiceIndex());
+});
+
 app.use("/api", healthRoutes);
 app.use("/api", gameRoutes);
 app.use("/api", passkeyRoutes);

@@ -53,6 +53,18 @@ test.after(async () => {
 	}
 });
 
+test("GET / and GET /api return service metadata and endpoint index", async () => {
+	for (const route of ["/", "/api"]) {
+		const res = await fetch(`${baseUrl}${route}`);
+		assert.equal(res.status, 200);
+		const body = await res.json();
+		assert.match(body.service, /SnowMotion/i);
+		assert.equal(body.network, "testnet");
+		assert.ok(body.endpoints.stats);
+		assert.ok(body.endpoints.passkeyDeploy);
+	}
+});
+
 test("GET /api/health returns OK, security headers, and Stellar network metadata", async () => {
 	const res = await fetch(`${baseUrl}/api/health`);
 	assert.equal(res.status, 200);
