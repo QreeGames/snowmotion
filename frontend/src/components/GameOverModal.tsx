@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useWeb3 } from "../hooks/useWeb3";
 import { useGameStore } from "../store/gameStore";
@@ -7,6 +7,9 @@ import { DIFFICULTY_CONFIGS, type DifficultyLevel } from "../types/difficulty";
 import {
 	getStellarExplorerTxUrl,
 	getStellarExplorerAddressUrl,
+	isValidStellarTxHash,
+	buildShareScoreText,
+	buildXShareUrl,
 } from "../utils/stellarExplorer";
 import PlayerBadges from "./PlayerBadges";
 
@@ -36,9 +39,40 @@ const GameOverModal: React.FC<GameOverModalProps> = ({
 	const [isSubmitted, setIsSubmitted] = useState(false);
 	const [txHash, setTxHash] = useState<string | null>(null);
 	const [playerStats, setPlayerStats] = useState<PlayerStatsResponse | null>(null);
+	const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
 	const [error, setError] = useState<string | null>(null);
+	const copyResetTimer = useRef<number | null>(null);
 	const queryClient = useQueryClient();
 	const { submitScore, isConnected, isPasskey, connect, address, network } = useWeb3();
+
+	useEffect(() => {
+		return () => {
+			if (copyResetTimer.current !== null) {
+				window.clearTimeout(copyResetTimer.current);
+			}
+		};
+	}, []);
+
+	const handleCopyScoreProof = async () => {
+		const shareText = buildShareScoreText({
+			score,
+			difficulty: DIFFICULTY_CONFIGS[difficulty].label,
+			txHash,
+			network,
+		});
+		try {
+			await navigator.clipboard.writeText(shareText);
+			setCopyStatus("copied");
+		} catch {
+			setCopyStatus("failed");
+		}
+		if (copyResetTimer.current !== null) {
+			window.clearTimeout(copyResetTimer.current);
+		}
+		copyResetTimer.current = window.setTimeout(() => {
+			setCopyStatus("idle");
+		}, 2000);
+	};
 
 	const saveScoreLocally = (
 		walletAddress: string,
@@ -87,6 +121,9 @@ const GameOverModal: React.FC<GameOverModalProps> = ({
 			saveScoreLocally(targetAddress, score, difficulty);
 			setIsSubmitted(true);
 			queryClient.invalidateQueries({ queryKey: ["snowmotion-global-stats"] });
+			queryClient.invalidateQueries({
+				queryKey: ["snowmotion-player-stats", targetAddress],
+			});
 
 			// Fetch updated on-chain badges & profile summary
 			gameApi
@@ -197,7 +234,7 @@ const GameOverModal: React.FC<GameOverModalProps> = ({
 							<div className="text-sm font-black text-black uppercase mb-1.5">
 								VERIFIED &amp; RECORDED ON-CHAIN
 							</div>
-							{txHash && /^[a-fA-F0-9]{64}$/.test(txHash) ? (
+							{isValidStellarTxHash(txHash) ? (
 								<a
 									href={getStellarExplorerTxUrl(txHash, network)}
 									target="_blank"
@@ -211,6 +248,39 @@ const GameOverModal: React.FC<GameOverModalProps> = ({
 									REF: {txHash}
 								</div>
 							) : null}
+						</div>
+
+						<div className="grid grid-cols-2 gap-2.5">
+							<button
+								type="button"
+								onClick={handleCopyScoreProof}
+								className={`${
+									copyStatus === "copied"
+										? "bg-[#FFE600]"
+										: copyStatus === "failed"
+											? "bg-red-200"
+											: "bg-white hover:bg-[#FFFDF0]"
+								} text-black border-2 border-black py-2 px-2.5 font-black text-[11px] uppercase shadow-[2px_2px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none cursor-pointer transition-all`}
+							>
+								{copyStatus === "copied"
+									? "COPIED!"
+									: copyStatus === "failed"
+										? "COPY FAILED"
+										: "COPY SCORE PROOF"}
+							</button>
+							<a
+								href={buildXShareUrl({
+									score,
+									difficulty: DIFFICULTY_CONFIGS[difficulty].label,
+									txHash,
+									network,
+								})}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="bg-[#00F0FF] hover:bg-[#7ef6ff] text-black border-2 border-black py-2 px-2.5 font-black text-[11px] uppercase shadow-[2px_2px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all inline-flex items-center justify-center"
+							>
+								SHARE ON X ↗
+							</a>
 						</div>
 
 						{playerStats && playerStats.achievementsMask > 0 && (
