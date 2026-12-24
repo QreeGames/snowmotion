@@ -6,6 +6,7 @@ import type { ItemType } from "../types/game";
 import Leaderboard from "./Leaderboard";
 import OnChainStatsBar from "./OnChainStatsBar";
 import StellarWalletModal from "./StellarWalletModal";
+import WalletBalanceChip from "./WalletBalanceChip";
 import { useGameStore } from "../store/gameStore";
 import { sound } from "../utils/soundEffects";
 import { SNOWMOTION_BLUE_THEME } from "../config/blueConfig";
@@ -198,7 +199,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 						</div>
 
 						{activeAddress && (
-							<div className="text-xs font-black text-gray-700 uppercase flex items-center gap-2 pt-1">
+							<div className="text-xs font-black text-gray-700 uppercase flex flex-wrap items-center gap-2.5 pt-1">
 								<span className="w-2.5 h-2.5 bg-[#00FF66] border border-black inline-block" />
 								<span>
 									{connectedAddress
@@ -208,6 +209,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 										: "Guest Mode Ready"}
 									: {activeAddress.slice(0, 6)}...{activeAddress.slice(-4)}
 								</span>
+								{connectedAddress && (
+									<WalletBalanceChip address={connectedAddress} />
+								)}
 							</div>
 						)}
 					</div>
