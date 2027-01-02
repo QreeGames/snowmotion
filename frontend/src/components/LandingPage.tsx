@@ -10,6 +10,9 @@ import WalletBalanceChip from "./WalletBalanceChip";
 import { useGameStore } from "../store/gameStore";
 import { sound } from "../utils/soundEffects";
 import { SNOWMOTION_BLUE_THEME } from "../config/blueConfig";
+import { getStellarExplorerAddressUrl } from "../utils/stellarExplorer";
+
+const CONTRACT_ID = "CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW";
 
 interface LandingPageProps {
 	onPlay: () => void;
@@ -83,7 +86,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 							</span>
 						</div>
 						<span className="hidden md:inline-block bg-[#00FF66] border-2 border-black font-black text-[10px] px-2 py-0.5 uppercase shadow-[1px_1px_0px_#000]">
-							ARCADE V1.0
+							ARCADE V1.2
 						</span>
 					</div>
 
@@ -601,7 +604,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 										🔗 Verified Stellar Smart Contract
 									</div>
 									<div className="text-[11px] font-bold text-gray-700 mt-0.5 font-mono break-all">
-										Contract ID: CAIJ4UINZD3OWUE5LPUZV76M4UWEG47KGOT3ILB2HLXAE2WDXBDQWCJW
+										Contract ID:{" "}
+										<a
+											href={getStellarExplorerAddressUrl(CONTRACT_ID)}
+											target="_blank"
+											rel="noopener noreferrer"
+											className="underline text-black hover:text-[#FF007A]"
+										>
+											{CONTRACT_ID} ↗
+										</a>
 									</div>
 								</div>
 							</div>
@@ -613,7 +624,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 								READY TO COMPETE?
 							</h4>
 							<p className="text-xs font-bold text-gray-900 leading-relaxed mb-6">
-								Play instantly as a guest, or connect Freighter, Albedo, xBull, or LOBSTR to link your public wallet address to the leaderboard.
+								Play instantly as a guest, create a gasless WebAuthn Passkey smart account, or connect Freighter, Albedo, xBull, or LOBSTR to link your address to the leaderboard.
 							</p>
 
 							<div className="space-y-3">
@@ -668,7 +679,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
 							GitHub ↗
 						</a>
 						<a
-							href="https://github.com/QreeGames/snowmotion/blob/master/LICENSE"
+							href="https://github.com/QreeGames/snowmotion/blob/dev/LICENSE"
 							target="_blank"
 							rel="noopener noreferrer"
 							className="underline hover:text-[#FF007A]"
