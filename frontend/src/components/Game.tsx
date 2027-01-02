@@ -140,7 +140,13 @@ const Game: React.FC<GameProps> = ({ onExitToHome }) => {
 
 		const handleVisibilityChange = () => {
 			if (document.visibilityState === "hidden") {
-				saveGameProgress();
+				const state = useGameStore.getState();
+				if (state.isPlaying && !state.isGameOver) {
+					saveGameProgress();
+					if (!state.isPaused) {
+						togglePause();
+					}
+				}
 			}
 		};
 
@@ -150,7 +156,7 @@ const Game: React.FC<GameProps> = ({ onExitToHome }) => {
 			window.removeEventListener("beforeunload", handleBeforeUnload);
 			document.removeEventListener("visibilitychange", handleVisibilityChange);
 		};
-	}, [saveGameProgress]);
+	}, [saveGameProgress, togglePause]);
 
 	// Smooth requestAnimationFrame Game Loop
 	useEffect(() => {
